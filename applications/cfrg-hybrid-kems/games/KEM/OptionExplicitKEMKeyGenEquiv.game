@@ -1,0 +1,22 @@
+// KeyGen equivalence game for a native-option explicit-rejection KEM
+// (matching games/KEM/KeyGenEquiv.game for draft-irtf-cfrg-hybrid-kems Section 4.1).
+//
+// Captures the assumption that K.KeyGen() is indistinguishable from sampling a
+// uniform seed and calling K.DeriveKeyPair(seed).
+
+import '../../primitives/OptionExplicitKEM.primitive';
+
+Game FromDeriveKeyPair(OptionExplicitKEM K) {
+    [K.EncapsKey, K.DecapsKey] Generate() {
+        BitString<K.Nseed> seed <- BitString<K.Nseed>;
+        return K.DeriveKeyPair(seed);
+    }
+}
+
+Game FromKeyGen(OptionExplicitKEM K) {
+    [K.EncapsKey, K.DecapsKey] Generate() {
+        return K.KeyGen();
+    }
+}
+
+export as OptionExplicitKEMKeyGenEquiv;

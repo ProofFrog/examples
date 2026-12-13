@@ -1,0 +1,441 @@
+// Proof that OptionExplicitCK_expanded hybrid KEM is IND-CCA secure (PQ branch)
+// under native SharedSecret? explicit rejection (PR #130 Section Error Handling).
+//
+// Includes ExplicitKEMCorrectnessWithDK(KEM_PQ), closing the missing
+// decryption-failure / explicit-rejection consistency hop in
+// draft-irtf-cfrg-hybrid-kems Section 6.4.1 (extending COS+26 to explicit rejection).
+//
+// Assumptions:
+//   - ExplicitKEMCorrectnessWithDK(KEM_PQ)  (advantage <= delta_PQ)
+//   - ExplicitKEM_INDCCA(KEM_PQ)
+//   - KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss)
+
+import '../../primitives/OptionExplicitKEM.primitive';
+import '../../primitives/PRG.primitive';
+import '../../primitives/KDF.primitive';
+import '../../primitives/Label.primitive';
+import '../../schemes/CK/OptionExplicitCK_expanded.scheme';
+import '../../games/KEM/ExplicitKEM_INDCCA.game';
+import '../../games/KEM/ExplicitKEMCorrectnessWithDK.game';
+import '../../games/KDF/KDFFirstKeyPRF.game';
+
+proof:
+
+let:
+    Int kem_pq_nseed;
+    Int kem_pq_nss;
+    Int kem_pq_nct;
+    Int kem_pq_nek;
+    Int kem_t_nseed;
+    Int kem_t_nss;
+    Int kem_t_nct;
+    Int kem_t_nek;
+    Int kdf_nout;
+    Int nlabel;
+    Set KEMPQCiphertextSpace;
+    Set KEMPQEncapsKeySpace;
+    Set KEMPQDecapsKeySpace;
+    Set KEMTSharedSecretSpace;
+    Set KEMTCiphertextSpace;
+    Set KEMTEncapsKeySpace;
+    Set KEMTDecapsKeySpace;
+    OptionExplicitKEM KEM_PQ = OptionExplicitKEM(kem_pq_nseed, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+                                                 BitString<kem_pq_nss>, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
+    OptionExplicitKEM KEM_T = OptionExplicitKEM(kem_t_nseed, kem_t_nss, kem_t_nct, kem_t_nek,
+                                                KEMTSharedSecretSpace, KEMTCiphertextSpace, KEMTEncapsKeySpace, KEMTDecapsKeySpace);
+    PRG G = PRG(kem_pq_nseed, kem_t_nseed);
+    KDF H = KDF(kem_pq_nss + kem_t_nss + kem_t_nct + kem_t_nek + nlabel, kdf_nout);
+    Label L = Label(nlabel);
+    OptionExplicitCK_expanded hybrid = OptionExplicitCK_expanded(KEM_PQ, KEM_T, G, H, L);
+
+assume:
+    ExplicitKEMCorrectnessWithDK(KEM_PQ);
+    ExplicitKEM_INDCCA(KEM_PQ);
+    KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss);
+
+theorem:
+    ExplicitKEM_INDCCA(hybrid);
+
+bound:
+      advantage(ExplicitKEMCorrectnessWithDK(KEM_PQ) compose R_Correct_Real)
+    + advantage(ExplicitKEM_INDCCA(KEM_PQ) compose RB)
+    + advantage(KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss) compose RD)
+    + advantage(KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss) compose RE)
+    + advantage(ExplicitKEM_INDCCA(KEM_PQ) compose RC)
+    + advantage(ExplicitKEMCorrectnessWithDK(KEM_PQ) compose R_Correct_Ideal);
+
+games:
+    ExplicitKEM_INDCCA(hybrid).Real against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    ExplicitKEMCorrectnessWithDK(KEM_PQ).FromDecaps compose R_Correct_Real(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    ExplicitKEMCorrectnessWithDK(KEM_PQ).FromEncaps compose R_Correct_Real(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    GameCaseSplitReal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    ExplicitKEM_INDCCA(KEM_PQ).Real compose RB(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    ExplicitKEM_INDCCA(KEM_PQ).Random compose RB(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss).Real compose RD(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss).Random compose RD(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    GameFreshSS(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss).Random compose RE(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss).Real compose RE(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    ExplicitKEM_INDCCA(KEM_PQ).Random compose RC(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    ExplicitKEM_INDCCA(KEM_PQ).Real compose RC(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    GameCaseSplitIdeal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    ExplicitKEMCorrectnessWithDK(KEM_PQ).FromEncaps compose R_Correct_Ideal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    ExplicitKEMCorrectnessWithDK(KEM_PQ).FromDecaps compose R_Correct_Ideal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+    ExplicitKEM_INDCCA(hybrid).Random against ExplicitKEM_INDCCA(hybrid).Adversary;
+
+// R_Correct_Real: explicit-rejection reduction composing ExplicitKEMCorrectnessWithDK.
+Reduction R_Correct_Real(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+    compose ExplicitKEMCorrectnessWithDK(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
+    KEM_PQ.DecapsKey dk_PQ;
+    KEM_PQ.Ciphertext kem_ct;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey, KEM_PQ.Ciphertext, KEM_PQ.SharedSecret] [ek_PQ, dk_PQ, kem_ct, ss_PQ_e] = challenger.Initialize();
+        t_keys = KEM_T.KeyGen();
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ_e) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        BitString<H.Nout> ss = H.evaluate(kdf_in);
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            KEM_PQ.SharedSecret? ss_PQ_d = challenger.DecapsStar();
+            if (ss_PQ_d == None) { return None; }
+            if (ss_T == None) { return None; }
+            BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ_d) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return H.evaluate(kdf_in);
+        }
+        KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct_PQ);
+        if (ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+// R_Correct_Ideal: explicit-rejection reduction composing ExplicitKEMCorrectnessWithDK.
+Reduction R_Correct_Ideal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+    compose ExplicitKEMCorrectnessWithDK(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
+    KEM_PQ.DecapsKey dk_PQ;
+    KEM_PQ.Ciphertext kem_ct;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey, KEM_PQ.Ciphertext, KEM_PQ.SharedSecret] [ek_PQ, dk_PQ, kem_ct, ss_PQ_e] = challenger.Initialize();
+        t_keys = KEM_T.KeyGen();
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nout> ss <- BitString<H.Nout>;
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            KEM_PQ.SharedSecret? ss_PQ_d = challenger.DecapsStar();
+            if (ss_PQ_d == None) { return None; }
+            if (ss_T == None) { return None; }
+            BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ_d) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return H.evaluate(kdf_in);
+        }
+        KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct_PQ);
+        if (ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+// GameCaseSplitReal: intermediate hybrid game.
+Game GameCaseSplitReal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid) {
+    [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    KEM_PQ.Ciphertext kem_ct;
+    KEM_PQ.SharedSecret ss_PQ;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        pq_keys = KEM_PQ.KeyGen();
+        t_keys = KEM_T.KeyGen();
+        KEM_PQ.EncapsKey ek_PQ = pq_keys[0];
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ss_PQ, kem_ct] = KEM_PQ.Encaps(ek_PQ);
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        BitString<H.Nout> ss = H.evaluate(kdf_in);
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            if (ss_T == None) { return None; }
+            BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return H.evaluate(kdf_in);
+        }
+        KEM_PQ.SharedSecret? dec_ss_PQ = KEM_PQ.Decaps(pq_keys[1], ct_PQ);
+        if (dec_ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(dec_ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+// GameCaseSplitIdeal: intermediate hybrid game.
+Game GameCaseSplitIdeal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid) {
+    [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    KEM_PQ.Ciphertext kem_ct;
+    KEM_PQ.SharedSecret ss_PQ;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        pq_keys = KEM_PQ.KeyGen();
+        t_keys = KEM_T.KeyGen();
+        KEM_PQ.EncapsKey ek_PQ = pq_keys[0];
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ss_PQ, kem_ct] = KEM_PQ.Encaps(ek_PQ);
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nout> ss <- BitString<H.Nout>;
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            if (ss_T == None) { return None; }
+            BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return H.evaluate(kdf_in);
+        }
+        KEM_PQ.SharedSecret? dec_ss_PQ = KEM_PQ.Decaps(pq_keys[1], ct_PQ);
+        if (dec_ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(dec_ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+// RB: explicit-rejection reduction composing ExplicitKEM_INDCCA.
+Reduction RB(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+    compose ExplicitKEM_INDCCA(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
+    KEM_PQ.EncapsKey ek_PQ;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    KEM_PQ.Ciphertext kem_ct;
+    KEM_PQ.SharedSecret ss_PQ;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ek_PQ, ss_PQ, kem_ct] = challenger.Initialize();
+        t_keys = KEM_T.KeyGen();
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        BitString<H.Nout> ss = H.evaluate(kdf_in);
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            if (ss_T == None) { return None; }
+            BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return H.evaluate(kdf_in);
+        }
+        KEM_PQ.SharedSecret? dec_ss_PQ = challenger.Decaps(ct_PQ);
+        if (dec_ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(dec_ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+// RC: explicit-rejection reduction composing ExplicitKEM_INDCCA.
+Reduction RC(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+    compose ExplicitKEM_INDCCA(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
+    KEM_PQ.EncapsKey ek_PQ;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    KEM_PQ.Ciphertext kem_ct;
+    KEM_PQ.SharedSecret ss_PQ;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ek_PQ, ss_PQ, kem_ct] = challenger.Initialize();
+        t_keys = KEM_T.KeyGen();
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nout> ss <- BitString<H.Nout>;
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            if (ss_T == None) { return None; }
+            BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return H.evaluate(kdf_in);
+        }
+        KEM_PQ.SharedSecret? dec_ss_PQ = challenger.Decaps(ct_PQ);
+        if (dec_ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(dec_ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+// RD: explicit-rejection reduction composing KDFFirstKeyPRF.
+Reduction RD(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+    compose KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss) against ExplicitKEM_INDCCA(hybrid).Adversary {
+    [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    KEM_PQ.Ciphertext kem_ct;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        challenger.Initialize();
+        pq_keys = KEM_PQ.KeyGen();
+        t_keys = KEM_T.KeyGen();
+        KEM_PQ.EncapsKey ek_PQ = pq_keys[0];
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ss_unused, kem_ct] = KEM_PQ.Encaps(ek_PQ);
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nin - (KEM_PQ.Nss + KEM_T.Nss)> rest = KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        BitString<H.Nout> ss = challenger.Lookup(KEM_T.EncodeSharedSecret(ss_T), rest);
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            if (ss_T == None) { return None; }
+            BitString<H.Nin - (KEM_PQ.Nss + KEM_T.Nss)> rest = KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return challenger.Lookup(KEM_T.EncodeSharedSecret(ss_T), rest);
+        }
+        KEM_PQ.SharedSecret? dec_ss_PQ = KEM_PQ.Decaps(pq_keys[1], ct_PQ);
+        if (dec_ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(dec_ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+// RE: explicit-rejection reduction composing KDFFirstKeyPRF.
+Reduction RE(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+    compose KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss) against ExplicitKEM_INDCCA(hybrid).Adversary {
+    [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    KEM_PQ.Ciphertext kem_ct;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        challenger.Initialize();
+        pq_keys = KEM_PQ.KeyGen();
+        t_keys = KEM_T.KeyGen();
+        KEM_PQ.EncapsKey ek_PQ = pq_keys[0];
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ss_unused, kem_ct] = KEM_PQ.Encaps(ek_PQ);
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nout> ss <- BitString<H.Nout>;
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            if (ss_T == None) { return None; }
+            BitString<H.Nin - (KEM_PQ.Nss + KEM_T.Nss)> rest = KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return challenger.Lookup(KEM_T.EncodeSharedSecret(ss_T), rest);
+        }
+        KEM_PQ.SharedSecret? dec_ss_PQ = KEM_PQ.Decaps(pq_keys[1], ct_PQ);
+        if (dec_ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(dec_ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+// GameFreshSS: intermediate hybrid game.
+Game GameFreshSS(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid) {
+    [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
+    [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
+    KEM_PQ.Ciphertext kem_ct;
+    [KEM_PQ.Ciphertext, KEM_T.Ciphertext] ctStar;
+    Function<[BitString<KEM_T.Nss>, BitString<H.Nin - (KEM_PQ.Nss + KEM_T.Nss)>], BitString<H.Nout>> RF;
+
+    [hybrid.EncapsKey, hybrid.SharedSecret, hybrid.Ciphertext] Initialize() {
+        RF <- Function<[BitString<KEM_T.Nss>, BitString<H.Nin - (KEM_PQ.Nss + KEM_T.Nss)>], BitString<H.Nout>>;
+        pq_keys = KEM_PQ.KeyGen();
+        t_keys = KEM_T.KeyGen();
+        KEM_PQ.EncapsKey ek_PQ = pq_keys[0];
+        KEM_T.EncapsKey ek_T = t_keys[0];
+        [KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ss_unused, kem_ct] = KEM_PQ.Encaps(ek_PQ);
+        [KEM_T.SharedSecret, KEM_T.Ciphertext] [ss_T, ct_T] = KEM_T.Encaps(ek_T);
+        BitString<H.Nout> ss <- BitString<H.Nout>;
+        ctStar = [kem_ct, ct_T];
+        return [[ek_PQ, ek_T], ss, ctStar];
+    }
+
+    hybrid.SharedSecret? Decaps(hybrid.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(t_keys[1], ct_T);
+        if (ct_PQ == kem_ct) {
+            if (ss_T == None) { return None; }
+            BitString<H.Nin - (KEM_PQ.Nss + KEM_T.Nss)> rest = KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+            return RF([KEM_T.EncodeSharedSecret(ss_T), rest]);
+        }
+        KEM_PQ.SharedSecret? dec_ss_PQ = KEM_PQ.Decaps(pq_keys[1], ct_PQ);
+        if (dec_ss_PQ == None) { return None; }
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(dec_ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct_T) || KEM_T.EncodeEncapsKey(t_keys[0]) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}

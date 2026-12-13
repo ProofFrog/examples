@@ -1,0 +1,291 @@
+// Modular IND-CCA bridge from OptionExplicitCK_expanded to OptionExplicitCK_seedbased
+// under native SharedSecret? explicit rejection.
+//
+// Mechanizes the two-step hidden-seed hybrid argument of draft-irtf-cfrg-hybrid-kems
+// Section 6.4.1: PRG security replaces the shared-seed expansion with independent
+// component seeds, and OptionExplicitKEMKeyGenEquiv replaces each component's
+// DeriveKeyPair(uniform) with KeyGen(), reducing directly to IND-CCA of
+// OptionExplicitCK_expanded (covering both the PQ and T branches proved in
+// ExplicitCK_expanded_INDCCA_PQ.proof and ExplicitCK_expanded_INDCCA_T.proof).
+//
+// Assumptions:
+//   - PRGSec(G)
+//   - OptionExplicitKEMKeyGenEquiv(KEM_PQ)
+//   - OptionExplicitKEMKeyGenEquiv(KEM_T)
+//   - ExplicitKEM_INDCCA(expanded)
+
+import '../../primitives/OptionExplicitKEM.primitive';
+import '../../primitives/PRG.primitive';
+import '../../primitives/KDF.primitive';
+import '../../primitives/Label.primitive';
+import '../../schemes/CK/OptionExplicitCK_expanded.scheme';
+import '../../schemes/CK/OptionExplicitCK_seedbased.scheme';
+import '../../games/KEM/ExplicitKEM_INDCCA.game';
+import '../../games/KEM/OptionExplicitKEMKeyGenEquiv.game';
+import '../../games/PRG/PRGSec.game';
+
+proof:
+
+let:
+    Int kem_pq_nseed;
+    Int kem_pq_nss;
+    Int kem_pq_nct;
+    Int kem_pq_nek;
+    Int kem_t_nseed;
+    Int kem_t_nss;
+    Int kem_t_nct;
+    Int kem_t_nek;
+    Int kdf_nout;
+    Int nlabel;
+    Set KEMPQSharedSecretSpace;
+    Set KEMPQCiphertextSpace;
+    Set KEMPQEncapsKeySpace;
+    Set KEMPQDecapsKeySpace;
+    Set KEMTSharedSecretSpace;
+    Set KEMTCiphertextSpace;
+    Set KEMTEncapsKeySpace;
+    Set KEMTDecapsKeySpace;
+    OptionExplicitKEM KEM_PQ = OptionExplicitKEM(kem_pq_nseed, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+                                                 KEMPQSharedSecretSpace, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
+    OptionExplicitKEM KEM_T = OptionExplicitKEM(kem_t_nseed, kem_t_nss, kem_t_nct, kem_t_nek,
+                                                KEMTSharedSecretSpace, KEMTCiphertextSpace, KEMTEncapsKeySpace, KEMTDecapsKeySpace);
+    PRG G = PRG(kem_pq_nseed, kem_t_nseed);
+    KDF H = KDF(kem_pq_nss + kem_t_nss + kem_t_nct + kem_t_nek + nlabel, kdf_nout);
+    Label L = Label(nlabel);
+    OptionExplicitCK_expanded expanded = OptionExplicitCK_expanded(KEM_PQ, KEM_T, G, H, L);
+    OptionExplicitCK_seedbased seedbased = OptionExplicitCK_seedbased(KEM_PQ, KEM_T, G, H, L);
+
+assume:
+    PRGSec(G);
+    OptionExplicitKEMKeyGenEquiv(KEM_PQ);
+    OptionExplicitKEMKeyGenEquiv(KEM_T);
+    ExplicitKEM_INDCCA(expanded);
+
+theorem:
+    ExplicitKEM_INDCCA(seedbased);
+
+bound:
+      advantage(PRGSec(G) compose R_PRG_L)
+    + advantage(OptionExplicitKEMKeyGenEquiv(KEM_PQ) compose R_KG_PQ_L)
+    + advantage(OptionExplicitKEMKeyGenEquiv(KEM_T) compose R_KG_T_L)
+    + advantage(ExplicitKEM_INDCCA(expanded) compose R_Expanded)
+    + advantage(OptionExplicitKEMKeyGenEquiv(KEM_T) compose R_KG_T_R)
+    + advantage(OptionExplicitKEMKeyGenEquiv(KEM_PQ) compose R_KG_PQ_R)
+    + advantage(PRGSec(G) compose R_PRG_R);
+
+games:
+    ExplicitKEM_INDCCA(seedbased).Real against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+    PRGSec(G).Real   compose R_PRG_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    PRGSec(G).Random compose R_PRG_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+    OptionExplicitKEMKeyGenEquiv(KEM_PQ).FromDeriveKeyPair compose R_KG_PQ_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    OptionExplicitKEMKeyGenEquiv(KEM_PQ).FromKeyGen        compose R_KG_PQ_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+    OptionExplicitKEMKeyGenEquiv(KEM_T).FromDeriveKeyPair compose R_KG_T_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    OptionExplicitKEMKeyGenEquiv(KEM_T).FromKeyGen        compose R_KG_T_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+    ExplicitKEM_INDCCA(expanded).Real   compose R_Expanded(expanded, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_INDCCA(expanded).Random compose R_Expanded(expanded, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+    OptionExplicitKEMKeyGenEquiv(KEM_T).FromKeyGen        compose R_KG_T_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    OptionExplicitKEMKeyGenEquiv(KEM_T).FromDeriveKeyPair compose R_KG_T_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+    OptionExplicitKEMKeyGenEquiv(KEM_PQ).FromKeyGen        compose R_KG_PQ_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    OptionExplicitKEMKeyGenEquiv(KEM_PQ).FromDeriveKeyPair compose R_KG_PQ_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+    PRGSec(G).Random compose R_PRG_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    PRGSec(G).Real   compose R_PRG_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+    ExplicitKEM_INDCCA(seedbased).Random against ExplicitKEM_INDCCA(seedbased).Adversary;
+
+Reduction R_PRG_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
+    compose PRGSec(G) against ExplicitKEM_INDCCA(seedbased).Adversary {
+    KEM_PQ.DecapsKey dk_PQ;
+    KEM_T.DecapsKey dk_T;
+    KEM_T.EncapsKey ek_T;
+    seedbased.Ciphertext ctStar;
+
+    [seedbased.EncapsKey, seedbased.SharedSecret, seedbased.Ciphertext] Initialize() {
+        BitString<G.lambda + G.stretch> seed_full = challenger.Query();
+        BitString<KEM_PQ.Nseed> seed_PQ = seed_full[0 : KEM_PQ.Nseed];
+        BitString<KEM_T.Nseed> seed_T = seed_full[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.DeriveKeyPair(seed_PQ);
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_local, dk_T_local] = KEM_T.DeriveKeyPair(seed_T);
+        ek_T = ek_T_local;
+        dk_T = dk_T_local;
+        [seedbased.SharedSecret, seedbased.Ciphertext] [ssStar, ctStar_local] = seedbased.Encaps([ek_PQ, ek_T]);
+        ctStar = ctStar_local;
+        return [[ek_PQ, ek_T], ssStar, ctStar];
+    }
+
+    seedbased.SharedSecret? Decaps(seedbased.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct[0]);
+        if (ss_PQ == None) { return None; }
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(dk_T, ct[1]);
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct[1]) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+Reduction R_KG_PQ_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
+    compose OptionExplicitKEMKeyGenEquiv(KEM_PQ) against ExplicitKEM_INDCCA(seedbased).Adversary {
+    KEM_PQ.DecapsKey dk_PQ;
+    KEM_T.DecapsKey dk_T;
+    KEM_T.EncapsKey ek_T;
+    seedbased.Ciphertext ctStar;
+
+    [seedbased.EncapsKey, seedbased.SharedSecret, seedbased.Ciphertext] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = challenger.Generate();
+        BitString<KEM_T.Nseed> seed_T <- BitString<KEM_T.Nseed>;
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_local, dk_T_local] = KEM_T.DeriveKeyPair(seed_T);
+        ek_T = ek_T_local;
+        dk_T = dk_T_local;
+        [seedbased.SharedSecret, seedbased.Ciphertext] [ssStar, ctStar_local] = seedbased.Encaps([ek_PQ, ek_T]);
+        ctStar = ctStar_local;
+        return [[ek_PQ, ek_T], ssStar, ctStar];
+    }
+
+    seedbased.SharedSecret? Decaps(seedbased.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct[0]);
+        if (ss_PQ == None) { return None; }
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(dk_T, ct[1]);
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct[1]) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+Reduction R_KG_T_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
+    compose OptionExplicitKEMKeyGenEquiv(KEM_T) against ExplicitKEM_INDCCA(seedbased).Adversary {
+    KEM_PQ.DecapsKey dk_PQ;
+    KEM_T.DecapsKey dk_T;
+    KEM_T.EncapsKey ek_T;
+    seedbased.Ciphertext ctStar;
+
+    [seedbased.EncapsKey, seedbased.SharedSecret, seedbased.Ciphertext] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.KeyGen();
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_local, dk_T_local] = challenger.Generate();
+        ek_T = ek_T_local;
+        dk_T = dk_T_local;
+        [seedbased.SharedSecret, seedbased.Ciphertext] [ssStar, ctStar_local] = seedbased.Encaps([ek_PQ, ek_T]);
+        ctStar = ctStar_local;
+        return [[ek_PQ, ek_T], ssStar, ctStar];
+    }
+
+    seedbased.SharedSecret? Decaps(seedbased.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct[0]);
+        if (ss_PQ == None) { return None; }
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(dk_T, ct[1]);
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct[1]) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+Reduction R_Expanded(OptionExplicitCK_expanded expanded, OptionExplicitCK_seedbased seedbased)
+    compose ExplicitKEM_INDCCA(expanded) against ExplicitKEM_INDCCA(seedbased).Adversary {
+
+    [seedbased.EncapsKey, seedbased.SharedSecret, seedbased.Ciphertext] Initialize() {
+        return challenger.Initialize();
+    }
+
+    seedbased.SharedSecret? Decaps(seedbased.Ciphertext ct) {
+        return challenger.Decaps(ct);
+    }
+}
+
+Reduction R_KG_T_R(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
+    compose OptionExplicitKEMKeyGenEquiv(KEM_T) against ExplicitKEM_INDCCA(seedbased).Adversary {
+    KEM_PQ.DecapsKey dk_PQ;
+    KEM_T.DecapsKey dk_T;
+    KEM_T.EncapsKey ek_T;
+    seedbased.Ciphertext ctStar;
+
+    [seedbased.EncapsKey, seedbased.SharedSecret, seedbased.Ciphertext] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.KeyGen();
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_local, dk_T_local] = challenger.Generate();
+        ek_T = ek_T_local;
+        dk_T = dk_T_local;
+        [seedbased.SharedSecret, seedbased.Ciphertext] [ss_unused, ctStar_local] = seedbased.Encaps([ek_PQ, ek_T]);
+        ctStar = ctStar_local;
+        seedbased.SharedSecret ssStar <- seedbased.SharedSecret;
+        return [[ek_PQ, ek_T], ssStar, ctStar];
+    }
+
+    seedbased.SharedSecret? Decaps(seedbased.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct[0]);
+        if (ss_PQ == None) { return None; }
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(dk_T, ct[1]);
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct[1]) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+Reduction R_KG_PQ_R(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
+    compose OptionExplicitKEMKeyGenEquiv(KEM_PQ) against ExplicitKEM_INDCCA(seedbased).Adversary {
+    KEM_PQ.DecapsKey dk_PQ;
+    KEM_T.DecapsKey dk_T;
+    KEM_T.EncapsKey ek_T;
+    seedbased.Ciphertext ctStar;
+
+    [seedbased.EncapsKey, seedbased.SharedSecret, seedbased.Ciphertext] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = challenger.Generate();
+        BitString<KEM_T.Nseed> seed_T <- BitString<KEM_T.Nseed>;
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_local, dk_T_local] = KEM_T.DeriveKeyPair(seed_T);
+        ek_T = ek_T_local;
+        dk_T = dk_T_local;
+        [seedbased.SharedSecret, seedbased.Ciphertext] [ss_unused, ctStar_local] = seedbased.Encaps([ek_PQ, ek_T]);
+        ctStar = ctStar_local;
+        seedbased.SharedSecret ssStar <- seedbased.SharedSecret;
+        return [[ek_PQ, ek_T], ssStar, ctStar];
+    }
+
+    seedbased.SharedSecret? Decaps(seedbased.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct[0]);
+        if (ss_PQ == None) { return None; }
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(dk_T, ct[1]);
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct[1]) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}
+
+Reduction R_PRG_R(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
+    compose PRGSec(G) against ExplicitKEM_INDCCA(seedbased).Adversary {
+    KEM_PQ.DecapsKey dk_PQ;
+    KEM_T.DecapsKey dk_T;
+    KEM_T.EncapsKey ek_T;
+    seedbased.Ciphertext ctStar;
+
+    [seedbased.EncapsKey, seedbased.SharedSecret, seedbased.Ciphertext] Initialize() {
+        BitString<G.lambda + G.stretch> seed_full = challenger.Query();
+        BitString<KEM_PQ.Nseed> seed_PQ = seed_full[0 : KEM_PQ.Nseed];
+        BitString<KEM_T.Nseed> seed_T = seed_full[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.DeriveKeyPair(seed_PQ);
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_local, dk_T_local] = KEM_T.DeriveKeyPair(seed_T);
+        ek_T = ek_T_local;
+        dk_T = dk_T_local;
+        [seedbased.SharedSecret, seedbased.Ciphertext] [ss_unused, ctStar_local] = seedbased.Encaps([ek_PQ, ek_T]);
+        ctStar = ctStar_local;
+        seedbased.SharedSecret ssStar <- seedbased.SharedSecret;
+        return [[ek_PQ, ek_T], ssStar, ctStar];
+    }
+
+    seedbased.SharedSecret? Decaps(seedbased.Ciphertext ct) {
+        if (ct == ctStar) { return None; }
+        KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct[0]);
+        if (ss_PQ == None) { return None; }
+        KEM_T.SharedSecret? ss_T = KEM_T.Decaps(dk_T, ct[1]);
+        if (ss_T == None) { return None; }
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_T.EncodeCiphertext(ct[1]) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        return H.evaluate(kdf_in);
+    }
+}

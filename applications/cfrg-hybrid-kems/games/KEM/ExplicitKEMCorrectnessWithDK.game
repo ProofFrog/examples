@@ -1,0 +1,43 @@
+// Explicit-rejection KEM correctness (with-dk DecapsStar oracle form):
+// Initialize() samples an honest (ek, dk, ctStar, ssStar) once and hands it to the adversary.
+// FromDecaps answers DecapsStar() with K.Decaps(dk, ctStar);
+// FromEncaps answers DecapsStar() with ssStar (never None).
+// Because K.Decaps is deterministic and (dk, ctStar, ssStar) are fixed once in Initialize(),
+// FromDecaps and FromEncaps are functionally identical across arbitrarily many DecapsStar()
+// calls unless K.Decaps(dk, ctStar) != ssStar (covering both wrong-secret failures and
+// explicit rejection None on an honest challenge ciphertext).
+// Therefore Adv^{ExplicitKEMCorrectnessWithDK}(A) <= delta for every adversary A (tight).
+import '../../primitives/OptionExplicitKEM.primitive';
+
+Game FromDecaps(OptionExplicitKEM K) {
+    K.DecapsKey dk;
+    K.Ciphertext ctStar;
+
+    [K.EncapsKey, K.DecapsKey, K.Ciphertext, K.SharedSecret] Initialize() {
+        [K.EncapsKey, K.DecapsKey] [ek, dk] = K.KeyGen();
+        [K.SharedSecret, K.Ciphertext] [ssStar, ctStar] = K.Encaps(ek);
+        return [ek, dk, ctStar, ssStar];
+    }
+
+    K.SharedSecret? DecapsStar() {
+        return K.Decaps(dk, ctStar);
+    }
+}
+
+Game FromEncaps(OptionExplicitKEM K) {
+    K.DecapsKey dk;
+    K.Ciphertext ctStar;
+    K.SharedSecret ssStar;
+
+    [K.EncapsKey, K.DecapsKey, K.Ciphertext, K.SharedSecret] Initialize() {
+        [K.EncapsKey, K.DecapsKey] [ek, dk] = K.KeyGen();
+        [K.SharedSecret, K.Ciphertext] [ssStar, ctStar] = K.Encaps(ek);
+        return [ek, dk, ctStar, ssStar];
+    }
+
+    K.SharedSecret? DecapsStar() {
+        return ssStar;
+    }
+}
+
+export as ExplicitKEMCorrectnessWithDK;

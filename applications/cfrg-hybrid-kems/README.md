@@ -11,7 +11,7 @@ The four frameworks (draft Sections 5.3 to 5.6) each combine a post-quantum KEM
 (`KEM_PQ`) with a traditional component, either another KEM (`KEM_T`) or a
 nominal group (`NG`, draft Section 4), via a key-derivation function (`KDF`).
 This directory contains scheme definitions for all four, together with
-57 proofs of correctness, IND-CCA, LEAK-BIND-K-{CT,PK}, and
+60 proofs of correctness, IND-CCA (including explicit-rejection CK), LEAK-BIND-K-{CT,PK}, and
 HON-BIND-K-{CT,PK}.
 
 > This README describes what the artifact contains and how to run it.
@@ -130,8 +130,24 @@ EasyCrypt expert, are in
 
 - Concrete instantiations (ML-KEM, X25519, P-256, and so on). All proofs are
   generic over the component KEM and nominal group.
-- Explicitly rejecting KEMs.
+- Explicitly rejecting KEMs outside CK IND-CCA (explicit-rejection CK IND-CCA is proved in `proofs/CK/ExplicitCK_*.proof`).
 - Quantum-attacker reasoning; ROM results do not lift to the QROM.
 
 See [Section 5 of the report](REPORT-CFRG-20260722.md#5-scope-and-caveats) for the
 full statement of what these proofs do and do not establish.
+
+## Explicit-rejection CK IND-CCA proofs
+
+To cover the explicitly rejecting component model of `draft-irtf-cfrg-hybrid-kems`
+Section Error Handling and Section 6.4.1 (extending `COS+26` beyond total decapsulation
+functions), this directory provides native-option (`SharedSecret?`) IND-CCA proofs for CK:
+
+- **Primitive & schemes:** `primitives/OptionExplicitKEM.primitive`,
+  `schemes/CK/OptionExplicitCK_expanded.scheme`, and
+  `schemes/CK/OptionExplicitCK_seedbased.scheme`.
+- **Games:** `games/KEM/ExplicitKEM_{INDCCA,C2PRI}.game`,
+  `games/KEM/ExplicitKEMCorrectnessWithDK.game`, and
+  `games/KEM/OptionExplicitKEMKeyGenEquiv.game`.
+- **Proofs (3):** `proofs/CK/ExplicitCK_expanded_INDCCA_{PQ,T}.proof` and the modular
+  hidden-seed bridge `proofs/CK/ExplicitCK_seedbased_from_expanded_INDCCA.proof`
+  (via `PRGSec` and `OptionExplicitKEMKeyGenEquiv`, covering both branches).
