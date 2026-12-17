@@ -1,22 +1,22 @@
-// Proof that OptionExplicitCK_expanded hybrid KEM is IND-CCA secure (PQ branch)
+// Proof that ExplicitCK_expanded hybrid KEM is IND-CCA secure (PQ branch)
 // under native SharedSecret? explicit rejection (PR #130 Section Error Handling).
 //
-// Includes ExplicitKEMCorrectnessWithDK(KEM_PQ), closing the missing
+// Includes ExplicitKEM_CorrectnessWithDK(KEM_PQ), closing the missing
 // decryption-failure / explicit-rejection consistency hop in
 // draft-irtf-cfrg-hybrid-kems Section 6.4.1 (extending COS+26 to explicit rejection).
 //
 // Assumptions:
-//   - ExplicitKEMCorrectnessWithDK(KEM_PQ)  (advantage <= delta_PQ)
+//   - ExplicitKEM_CorrectnessWithDK(KEM_PQ)  (advantage <= delta_PQ)
 //   - ExplicitKEM_INDCCA(KEM_PQ)
 //   - KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss)
 
-import '../../primitives/OptionExplicitKEM.primitive';
+import '../../primitives/ExplicitKEM.primitive';
 import '../../primitives/PRG.primitive';
 import '../../primitives/KDF.primitive';
 import '../../primitives/Label.primitive';
-import '../../schemes/CK/OptionExplicitCK_expanded.scheme';
+import '../../schemes/CK/ExplicitCK_expanded.scheme';
 import '../../games/KEM/ExplicitKEM_INDCCA.game';
-import '../../games/KEM/ExplicitKEMCorrectnessWithDK.game';
+import '../../games/KEM/ExplicitKEM_CorrectnessWithDK.game';
 import '../../games/KDF/KDFFirstKeyPRF.game';
 
 proof:
@@ -39,17 +39,17 @@ let:
     Set KEMTCiphertextSpace;
     Set KEMTEncapsKeySpace;
     Set KEMTDecapsKeySpace;
-    OptionExplicitKEM KEM_PQ = OptionExplicitKEM(kem_pq_nseed, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+    ExplicitKEM KEM_PQ = ExplicitKEM(kem_pq_nseed, kem_pq_nss, kem_pq_nct, kem_pq_nek,
                                                  BitString<kem_pq_nss>, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
-    OptionExplicitKEM KEM_T = OptionExplicitKEM(kem_t_nseed, kem_t_nss, kem_t_nct, kem_t_nek,
+    ExplicitKEM KEM_T = ExplicitKEM(kem_t_nseed, kem_t_nss, kem_t_nct, kem_t_nek,
                                                 KEMTSharedSecretSpace, KEMTCiphertextSpace, KEMTEncapsKeySpace, KEMTDecapsKeySpace);
     PRG G = PRG(kem_pq_nseed, kem_t_nseed);
     KDF H = KDF(kem_pq_nss + kem_t_nss + kem_t_nct + kem_t_nek + nlabel, kdf_nout);
     Label L = Label(nlabel);
-    OptionExplicitCK_expanded hybrid = OptionExplicitCK_expanded(KEM_PQ, KEM_T, G, H, L);
+    ExplicitCK_expanded hybrid = ExplicitCK_expanded(KEM_PQ, KEM_T, G, H, L);
 
 assume:
-    ExplicitKEMCorrectnessWithDK(KEM_PQ);
+    ExplicitKEM_CorrectnessWithDK(KEM_PQ);
     ExplicitKEM_INDCCA(KEM_PQ);
     KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss);
 
@@ -57,18 +57,18 @@ theorem:
     ExplicitKEM_INDCCA(hybrid);
 
 bound:
-      advantage(ExplicitKEMCorrectnessWithDK(KEM_PQ) compose R_Correct_Real)
+      advantage(ExplicitKEM_CorrectnessWithDK(KEM_PQ) compose R_Correct_Real)
     + advantage(ExplicitKEM_INDCCA(KEM_PQ) compose RB)
     + advantage(KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss) compose RD)
     + advantage(KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss) compose RE)
     + advantage(ExplicitKEM_INDCCA(KEM_PQ) compose RC)
-    + advantage(ExplicitKEMCorrectnessWithDK(KEM_PQ) compose R_Correct_Ideal);
+    + advantage(ExplicitKEM_CorrectnessWithDK(KEM_PQ) compose R_Correct_Ideal);
 
 games:
     ExplicitKEM_INDCCA(hybrid).Real against ExplicitKEM_INDCCA(hybrid).Adversary;
 
-    ExplicitKEMCorrectnessWithDK(KEM_PQ).FromDecaps compose R_Correct_Real(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
-    ExplicitKEMCorrectnessWithDK(KEM_PQ).FromEncaps compose R_Correct_Real(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    ExplicitKEM_CorrectnessWithDK(KEM_PQ).FromDecaps compose R_Correct_Real(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    ExplicitKEM_CorrectnessWithDK(KEM_PQ).FromEncaps compose R_Correct_Real(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
 
     GameCaseSplitReal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
 
@@ -88,14 +88,14 @@ games:
 
     GameCaseSplitIdeal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
 
-    ExplicitKEMCorrectnessWithDK(KEM_PQ).FromEncaps compose R_Correct_Ideal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
-    ExplicitKEMCorrectnessWithDK(KEM_PQ).FromDecaps compose R_Correct_Ideal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    ExplicitKEM_CorrectnessWithDK(KEM_PQ).FromEncaps compose R_Correct_Ideal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
+    ExplicitKEM_CorrectnessWithDK(KEM_PQ).FromDecaps compose R_Correct_Ideal(KEM_PQ, KEM_T, G, H, L, hybrid) against ExplicitKEM_INDCCA(hybrid).Adversary;
 
     ExplicitKEM_INDCCA(hybrid).Random against ExplicitKEM_INDCCA(hybrid).Adversary;
 
-// R_Correct_Real: explicit-rejection reduction composing ExplicitKEMCorrectnessWithDK.
-Reduction R_Correct_Real(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
-    compose ExplicitKEMCorrectnessWithDK(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
+// R_Correct_Real: explicit-rejection reduction composing ExplicitKEM_CorrectnessWithDK.
+Reduction R_Correct_Real(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid)
+    compose ExplicitKEM_CorrectnessWithDK(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
     KEM_PQ.DecapsKey dk_PQ;
     KEM_PQ.Ciphertext kem_ct;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
@@ -132,9 +132,9 @@ Reduction R_Correct_Real(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG 
     }
 }
 
-// R_Correct_Ideal: explicit-rejection reduction composing ExplicitKEMCorrectnessWithDK.
-Reduction R_Correct_Ideal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
-    compose ExplicitKEMCorrectnessWithDK(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
+// R_Correct_Ideal: explicit-rejection reduction composing ExplicitKEM_CorrectnessWithDK.
+Reduction R_Correct_Ideal(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid)
+    compose ExplicitKEM_CorrectnessWithDK(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
     KEM_PQ.DecapsKey dk_PQ;
     KEM_PQ.Ciphertext kem_ct;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
@@ -171,7 +171,7 @@ Reduction R_Correct_Ideal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG
 }
 
 // GameCaseSplitReal: intermediate hybrid game.
-Game GameCaseSplitReal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid) {
+Game GameCaseSplitReal(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid) {
     [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
     KEM_PQ.Ciphertext kem_ct;
@@ -210,7 +210,7 @@ Game GameCaseSplitReal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G,
 }
 
 // GameCaseSplitIdeal: intermediate hybrid game.
-Game GameCaseSplitIdeal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid) {
+Game GameCaseSplitIdeal(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid) {
     [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
     KEM_PQ.Ciphertext kem_ct;
@@ -248,7 +248,7 @@ Game GameCaseSplitIdeal(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G
 }
 
 // RB: explicit-rejection reduction composing ExplicitKEM_INDCCA.
-Reduction RB(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+Reduction RB(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid)
     compose ExplicitKEM_INDCCA(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
     KEM_PQ.EncapsKey ek_PQ;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
@@ -286,7 +286,7 @@ Reduction RB(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, La
 }
 
 // RC: explicit-rejection reduction composing ExplicitKEM_INDCCA.
-Reduction RC(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+Reduction RC(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid)
     compose ExplicitKEM_INDCCA(KEM_PQ) against ExplicitKEM_INDCCA(hybrid).Adversary {
     KEM_PQ.EncapsKey ek_PQ;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
@@ -323,7 +323,7 @@ Reduction RC(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, La
 }
 
 // RD: explicit-rejection reduction composing KDFFirstKeyPRF.
-Reduction RD(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+Reduction RD(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid)
     compose KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss) against ExplicitKEM_INDCCA(hybrid).Adversary {
     [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
@@ -363,7 +363,7 @@ Reduction RD(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, La
 }
 
 // RE: explicit-rejection reduction composing KDFFirstKeyPRF.
-Reduction RE(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid)
+Reduction RE(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid)
     compose KDFFirstKeyPRF(H, KEM_PQ.Nss, KEM_T.Nss) against ExplicitKEM_INDCCA(hybrid).Adversary {
     [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
@@ -402,7 +402,7 @@ Reduction RE(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, La
 }
 
 // GameFreshSS: intermediate hybrid game.
-Game GameFreshSS(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_expanded hybrid) {
+Game GameFreshSS(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_expanded hybrid) {
     [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] pq_keys;
     [KEM_T.EncapsKey, KEM_T.DecapsKey] t_keys;
     KEM_PQ.Ciphertext kem_ct;

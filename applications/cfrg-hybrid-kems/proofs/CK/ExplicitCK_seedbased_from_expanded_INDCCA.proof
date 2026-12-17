@@ -1,27 +1,27 @@
-// Modular IND-CCA bridge from OptionExplicitCK_expanded to OptionExplicitCK_seedbased
+// Modular IND-CCA bridge from ExplicitCK_expanded to ExplicitCK_seedbased
 // under native SharedSecret? explicit rejection.
 //
 // Mechanizes the two-step hidden-seed hybrid argument of draft-irtf-cfrg-hybrid-kems
 // Section 6.4.1: PRG security replaces the shared-seed expansion with independent
-// component seeds, and OptionExplicitKEMKeyGenEquiv replaces each component's
+// component seeds, and ExplicitKEM_KeyGenEquiv replaces each component's
 // DeriveKeyPair(uniform) with KeyGen(), reducing directly to IND-CCA of
-// OptionExplicitCK_expanded (covering both the PQ and T branches proved in
+// ExplicitCK_expanded (covering both the PQ and T branches proved in
 // ExplicitCK_expanded_INDCCA_PQ.proof and ExplicitCK_expanded_INDCCA_T.proof).
 //
 // Assumptions:
 //   - PRGSec(G)
-//   - OptionExplicitKEMKeyGenEquiv(KEM_PQ)
-//   - OptionExplicitKEMKeyGenEquiv(KEM_T)
+//   - ExplicitKEM_KeyGenEquiv(KEM_PQ)
+//   - ExplicitKEM_KeyGenEquiv(KEM_T)
 //   - ExplicitKEM_INDCCA(expanded)
 
-import '../../primitives/OptionExplicitKEM.primitive';
+import '../../primitives/ExplicitKEM.primitive';
 import '../../primitives/PRG.primitive';
 import '../../primitives/KDF.primitive';
 import '../../primitives/Label.primitive';
-import '../../schemes/CK/OptionExplicitCK_expanded.scheme';
-import '../../schemes/CK/OptionExplicitCK_seedbased.scheme';
+import '../../schemes/CK/ExplicitCK_expanded.scheme';
+import '../../schemes/CK/ExplicitCK_seedbased.scheme';
 import '../../games/KEM/ExplicitKEM_INDCCA.game';
-import '../../games/KEM/OptionExplicitKEMKeyGenEquiv.game';
+import '../../games/KEM/ExplicitKEM_KeyGenEquiv.game';
 import '../../games/PRG/PRGSec.game';
 
 proof:
@@ -45,20 +45,20 @@ let:
     Set KEMTCiphertextSpace;
     Set KEMTEncapsKeySpace;
     Set KEMTDecapsKeySpace;
-    OptionExplicitKEM KEM_PQ = OptionExplicitKEM(kem_pq_nseed, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+    ExplicitKEM KEM_PQ = ExplicitKEM(kem_pq_nseed, kem_pq_nss, kem_pq_nct, kem_pq_nek,
                                                  KEMPQSharedSecretSpace, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
-    OptionExplicitKEM KEM_T = OptionExplicitKEM(kem_t_nseed, kem_t_nss, kem_t_nct, kem_t_nek,
+    ExplicitKEM KEM_T = ExplicitKEM(kem_t_nseed, kem_t_nss, kem_t_nct, kem_t_nek,
                                                 KEMTSharedSecretSpace, KEMTCiphertextSpace, KEMTEncapsKeySpace, KEMTDecapsKeySpace);
     PRG G = PRG(kem_pq_nseed, kem_t_nseed);
     KDF H = KDF(kem_pq_nss + kem_t_nss + kem_t_nct + kem_t_nek + nlabel, kdf_nout);
     Label L = Label(nlabel);
-    OptionExplicitCK_expanded expanded = OptionExplicitCK_expanded(KEM_PQ, KEM_T, G, H, L);
-    OptionExplicitCK_seedbased seedbased = OptionExplicitCK_seedbased(KEM_PQ, KEM_T, G, H, L);
+    ExplicitCK_expanded expanded = ExplicitCK_expanded(KEM_PQ, KEM_T, G, H, L);
+    ExplicitCK_seedbased seedbased = ExplicitCK_seedbased(KEM_PQ, KEM_T, G, H, L);
 
 assume:
     PRGSec(G);
-    OptionExplicitKEMKeyGenEquiv(KEM_PQ);
-    OptionExplicitKEMKeyGenEquiv(KEM_T);
+    ExplicitKEM_KeyGenEquiv(KEM_PQ);
+    ExplicitKEM_KeyGenEquiv(KEM_T);
     ExplicitKEM_INDCCA(expanded);
 
 theorem:
@@ -66,11 +66,11 @@ theorem:
 
 bound:
       advantage(PRGSec(G) compose R_PRG_L)
-    + advantage(OptionExplicitKEMKeyGenEquiv(KEM_PQ) compose R_KG_PQ_L)
-    + advantage(OptionExplicitKEMKeyGenEquiv(KEM_T) compose R_KG_T_L)
+    + advantage(ExplicitKEM_KeyGenEquiv(KEM_PQ) compose R_KG_PQ_L)
+    + advantage(ExplicitKEM_KeyGenEquiv(KEM_T) compose R_KG_T_L)
     + advantage(ExplicitKEM_INDCCA(expanded) compose R_Expanded)
-    + advantage(OptionExplicitKEMKeyGenEquiv(KEM_T) compose R_KG_T_R)
-    + advantage(OptionExplicitKEMKeyGenEquiv(KEM_PQ) compose R_KG_PQ_R)
+    + advantage(ExplicitKEM_KeyGenEquiv(KEM_T) compose R_KG_T_R)
+    + advantage(ExplicitKEM_KeyGenEquiv(KEM_PQ) compose R_KG_PQ_R)
     + advantage(PRGSec(G) compose R_PRG_R);
 
 games:
@@ -79,27 +79,27 @@ games:
     PRGSec(G).Real   compose R_PRG_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
     PRGSec(G).Random compose R_PRG_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
 
-    OptionExplicitKEMKeyGenEquiv(KEM_PQ).FromDeriveKeyPair compose R_KG_PQ_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
-    OptionExplicitKEMKeyGenEquiv(KEM_PQ).FromKeyGen        compose R_KG_PQ_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_KeyGenEquiv(KEM_PQ).FromDeriveKeyPair compose R_KG_PQ_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_KeyGenEquiv(KEM_PQ).FromKeyGen        compose R_KG_PQ_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
 
-    OptionExplicitKEMKeyGenEquiv(KEM_T).FromDeriveKeyPair compose R_KG_T_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
-    OptionExplicitKEMKeyGenEquiv(KEM_T).FromKeyGen        compose R_KG_T_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_KeyGenEquiv(KEM_T).FromDeriveKeyPair compose R_KG_T_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_KeyGenEquiv(KEM_T).FromKeyGen        compose R_KG_T_L(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
 
     ExplicitKEM_INDCCA(expanded).Real   compose R_Expanded(expanded, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
     ExplicitKEM_INDCCA(expanded).Random compose R_Expanded(expanded, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
 
-    OptionExplicitKEMKeyGenEquiv(KEM_T).FromKeyGen        compose R_KG_T_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
-    OptionExplicitKEMKeyGenEquiv(KEM_T).FromDeriveKeyPair compose R_KG_T_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_KeyGenEquiv(KEM_T).FromKeyGen        compose R_KG_T_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_KeyGenEquiv(KEM_T).FromDeriveKeyPair compose R_KG_T_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
 
-    OptionExplicitKEMKeyGenEquiv(KEM_PQ).FromKeyGen        compose R_KG_PQ_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
-    OptionExplicitKEMKeyGenEquiv(KEM_PQ).FromDeriveKeyPair compose R_KG_PQ_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_KeyGenEquiv(KEM_PQ).FromKeyGen        compose R_KG_PQ_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
+    ExplicitKEM_KeyGenEquiv(KEM_PQ).FromDeriveKeyPair compose R_KG_PQ_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
 
     PRGSec(G).Random compose R_PRG_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
     PRGSec(G).Real   compose R_PRG_R(KEM_PQ, KEM_T, G, H, L, seedbased) against ExplicitKEM_INDCCA(seedbased).Adversary;
 
     ExplicitKEM_INDCCA(seedbased).Random against ExplicitKEM_INDCCA(seedbased).Adversary;
 
-Reduction R_PRG_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
+Reduction R_PRG_L(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_seedbased seedbased)
     compose PRGSec(G) against ExplicitKEM_INDCCA(seedbased).Adversary {
     KEM_PQ.DecapsKey dk_PQ;
     KEM_T.DecapsKey dk_T;
@@ -130,8 +130,8 @@ Reduction R_PRG_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF 
     }
 }
 
-Reduction R_KG_PQ_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
-    compose OptionExplicitKEMKeyGenEquiv(KEM_PQ) against ExplicitKEM_INDCCA(seedbased).Adversary {
+Reduction R_KG_PQ_L(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_seedbased seedbased)
+    compose ExplicitKEM_KeyGenEquiv(KEM_PQ) against ExplicitKEM_INDCCA(seedbased).Adversary {
     KEM_PQ.DecapsKey dk_PQ;
     KEM_T.DecapsKey dk_T;
     KEM_T.EncapsKey ek_T;
@@ -159,8 +159,8 @@ Reduction R_KG_PQ_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KD
     }
 }
 
-Reduction R_KG_T_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
-    compose OptionExplicitKEMKeyGenEquiv(KEM_T) against ExplicitKEM_INDCCA(seedbased).Adversary {
+Reduction R_KG_T_L(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_seedbased seedbased)
+    compose ExplicitKEM_KeyGenEquiv(KEM_T) against ExplicitKEM_INDCCA(seedbased).Adversary {
     KEM_PQ.DecapsKey dk_PQ;
     KEM_T.DecapsKey dk_T;
     KEM_T.EncapsKey ek_T;
@@ -187,7 +187,7 @@ Reduction R_KG_T_L(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF
     }
 }
 
-Reduction R_Expanded(OptionExplicitCK_expanded expanded, OptionExplicitCK_seedbased seedbased)
+Reduction R_Expanded(ExplicitCK_expanded expanded, ExplicitCK_seedbased seedbased)
     compose ExplicitKEM_INDCCA(expanded) against ExplicitKEM_INDCCA(seedbased).Adversary {
 
     [seedbased.EncapsKey, seedbased.SharedSecret, seedbased.Ciphertext] Initialize() {
@@ -199,8 +199,8 @@ Reduction R_Expanded(OptionExplicitCK_expanded expanded, OptionExplicitCK_seedba
     }
 }
 
-Reduction R_KG_T_R(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
-    compose OptionExplicitKEMKeyGenEquiv(KEM_T) against ExplicitKEM_INDCCA(seedbased).Adversary {
+Reduction R_KG_T_R(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_seedbased seedbased)
+    compose ExplicitKEM_KeyGenEquiv(KEM_T) against ExplicitKEM_INDCCA(seedbased).Adversary {
     KEM_PQ.DecapsKey dk_PQ;
     KEM_T.DecapsKey dk_T;
     KEM_T.EncapsKey ek_T;
@@ -228,8 +228,8 @@ Reduction R_KG_T_R(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF
     }
 }
 
-Reduction R_KG_PQ_R(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
-    compose OptionExplicitKEMKeyGenEquiv(KEM_PQ) against ExplicitKEM_INDCCA(seedbased).Adversary {
+Reduction R_KG_PQ_R(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_seedbased seedbased)
+    compose ExplicitKEM_KeyGenEquiv(KEM_PQ) against ExplicitKEM_INDCCA(seedbased).Adversary {
     KEM_PQ.DecapsKey dk_PQ;
     KEM_T.DecapsKey dk_T;
     KEM_T.EncapsKey ek_T;
@@ -258,7 +258,7 @@ Reduction R_KG_PQ_R(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KD
     }
 }
 
-Reduction R_PRG_R(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L, OptionExplicitCK_seedbased seedbased)
+Reduction R_PRG_R(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L, ExplicitCK_seedbased seedbased)
     compose PRGSec(G) against ExplicitKEM_INDCCA(seedbased).Adversary {
     KEM_PQ.DecapsKey dk_PQ;
     KEM_T.DecapsKey dk_T;

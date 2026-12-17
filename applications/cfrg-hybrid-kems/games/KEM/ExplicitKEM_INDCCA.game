@@ -1,7 +1,7 @@
 // IND-CCA security for a native explicit-rejection KEM (Decaps returns SharedSecret?).
-import '../../primitives/OptionExplicitKEM.primitive';
+import '../../primitives/ExplicitKEM.primitive';
 
-Game Real(OptionExplicitKEM K) {
+Game Real(ExplicitKEM K) {
     K.DecapsKey dk;
     K.Ciphertext ctStar;
 
@@ -19,7 +19,7 @@ Game Real(OptionExplicitKEM K) {
     }
 }
 
-Game Random(OptionExplicitKEM K) {
+Game Random(ExplicitKEM K) {
     K.DecapsKey dk;
     K.Ciphertext ctStar;
 

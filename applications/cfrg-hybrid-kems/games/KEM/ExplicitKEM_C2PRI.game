@@ -1,8 +1,8 @@
 // C2PRI security for a native explicit-rejection KEM:
 // adversary wins only on non-rejected decapsulation matching ssStar for ct != ctStar.
-import '../../primitives/OptionExplicitKEM.primitive';
+import '../../primitives/ExplicitKEM.primitive';
 
-Game Real(OptionExplicitKEM K) {
+Game Real(ExplicitKEM K) {
     K.SharedSecret ssStar;
     K.Ciphertext ctStar;
     K.DecapsKey dk;
@@ -22,7 +22,7 @@ Game Real(OptionExplicitKEM K) {
     }
 }
 
-Game Ideal(OptionExplicitKEM K) {
+Game Ideal(ExplicitKEM K) {
     K.Ciphertext ctStar;
 
     [K.EncapsKey, K.DecapsKey, K.Ciphertext, K.SharedSecret] Initialize() {

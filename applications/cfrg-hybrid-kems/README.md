@@ -142,12 +142,12 @@ To cover the explicitly rejecting component model of `draft-irtf-cfrg-hybrid-kem
 Section Error Handling and Section 6.4.1 (extending `COS+26` beyond total decapsulation
 functions), this directory provides native-option (`SharedSecret?`) IND-CCA proofs for CK:
 
-- **Primitive & schemes:** `primitives/OptionExplicitKEM.primitive`,
-  `schemes/CK/OptionExplicitCK_expanded.scheme`, and
-  `schemes/CK/OptionExplicitCK_seedbased.scheme`.
+- **Primitive & schemes:** `primitives/ExplicitKEM.primitive`,
+  `schemes/CK/ExplicitCK_expanded.scheme`, and
+  `schemes/CK/ExplicitCK_seedbased.scheme`.
 - **Games:** `games/KEM/ExplicitKEM_{INDCCA,C2PRI}.game`,
-  `games/KEM/ExplicitKEMCorrectnessWithDK.game`, and
-  `games/KEM/OptionExplicitKEMKeyGenEquiv.game`.
+  `games/KEM/ExplicitKEM_CorrectnessWithDK.game`, and
+  `games/KEM/ExplicitKEM_KeyGenEquiv.game`.
 - **Proofs (3):** `proofs/CK/ExplicitCK_expanded_INDCCA_{PQ,T}.proof` and the modular
   hidden-seed bridge `proofs/CK/ExplicitCK_seedbased_from_expanded_INDCCA.proof`
-  (via `PRGSec` and `OptionExplicitKEMKeyGenEquiv`, covering both branches).
+  (via `PRGSec` and `ExplicitKEM_KeyGenEquiv`, covering both branches).

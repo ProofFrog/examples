@@ -1,14 +1,18 @@
-// Explicit-rejection CK_seedbased (C2PRI Combiner + Traditional KEM, seeded format)
+// Explicit-rejection CK_expanded (C2PRI Combiner + Traditional KEM, expanded format)
 // using native SharedSecret? error propagation matching draft-irtf-cfrg-hybrid-kems
-// Sections 5.2, 5.6, and Error Handling: Decaps re-expands the seed via PRG and
-// short-circuits to None without invoking KDF whenever either component returns None.
+// Sections 5.2, 5.6, and Error Handling: Decaps short-circuits to None without
+// invoking KDF whenever either component returns None.
+//
+// DecapsKey matches upstream CK_expanded.scheme's 3-tuple [dk_PQ, dk_T, ek_T];
+// draft Section 5.2's 4-tuple [dk_PQ, ek_PQ, dk_T, ek_T] is equivalent for CK
+// because C2PRICombiner does not read ek_PQ.
 
-import '../../primitives/OptionExplicitKEM.primitive';
+import '../../primitives/ExplicitKEM.primitive';
 import '../../primitives/PRG.primitive';
 import '../../primitives/KDF.primitive';
 import '../../primitives/Label.primitive';
 
-Scheme OptionExplicitCK_seedbased(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KEM_T, PRG G, KDF H, Label L) extends OptionExplicitKEM {
+Scheme ExplicitCK_expanded(ExplicitKEM KEM_PQ, ExplicitKEM KEM_T, PRG G, KDF H, Label L) extends ExplicitKEM {
     requires G.lambda + G.stretch == KEM_PQ.Nseed + KEM_T.Nseed;
     requires H.Nin == KEM_PQ.Nss + KEM_T.Nss + KEM_T.Nct + KEM_T.Nek + L.Nlabel;
 
@@ -19,7 +23,7 @@ Scheme OptionExplicitCK_seedbased(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KE
     Set SharedSecret = BitString<H.Nout>;
     Set EncapsKey = [KEM_PQ.EncapsKey, KEM_T.EncapsKey];
     Set Ciphertext = [KEM_PQ.Ciphertext, KEM_T.Ciphertext];
-    Set DecapsKey = BitString<G.lambda>;
+    Set DecapsKey = [KEM_PQ.DecapsKey, KEM_T.DecapsKey, KEM_T.EncapsKey];
 
     deterministic [EncapsKey, DecapsKey] DeriveKeyPair(BitString<Nseed> seed) {
         BitString<G.lambda + G.stretch> seed_full = G.evaluate(seed);
@@ -27,12 +31,13 @@ Scheme OptionExplicitCK_seedbased(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KE
         BitString<KEM_T.Nseed> seed_T = seed_full[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
         [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.DeriveKeyPair(seed_PQ);
         [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T, dk_T] = KEM_T.DeriveKeyPair(seed_T);
-        return [[ek_PQ, ek_T], seed];
+        return [[ek_PQ, ek_T], [dk_PQ, dk_T, ek_T]];
     }
 
     [EncapsKey, DecapsKey] KeyGen() {
-        BitString<Nseed> seed <- BitString<Nseed>;
-        return this.DeriveKeyPair(seed);
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.KeyGen();
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T, dk_T] = KEM_T.KeyGen();
+        return [[ek_PQ, ek_T], [dk_PQ, dk_T, ek_T]];
     }
 
     [SharedSecret, Ciphertext] Encaps(EncapsKey ek) {
@@ -45,11 +50,9 @@ Scheme OptionExplicitCK_seedbased(OptionExplicitKEM KEM_PQ, OptionExplicitKEM KE
     }
 
     deterministic SharedSecret? Decaps(DecapsKey dk, Ciphertext ct) {
-        BitString<G.lambda + G.stretch> seed_full = G.evaluate(dk);
-        BitString<KEM_PQ.Nseed> seed_PQ = seed_full[0 : KEM_PQ.Nseed];
-        BitString<KEM_T.Nseed> seed_T = seed_full[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
-        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.DeriveKeyPair(seed_PQ);
-        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T, dk_T] = KEM_T.DeriveKeyPair(seed_T);
+        KEM_PQ.DecapsKey dk_PQ = dk[0];
+        KEM_T.DecapsKey dk_T = dk[1];
+        KEM_T.EncapsKey ek_T = dk[2];
         KEM_PQ.Ciphertext ct_PQ = ct[0];
         KEM_T.Ciphertext ct_T = ct[1];
         KEM_PQ.SharedSecret? ss_PQ = KEM_PQ.Decaps(dk_PQ, ct_PQ);

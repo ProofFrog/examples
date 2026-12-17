@@ -6,10 +6,10 @@
 // FromDecaps and FromEncaps are functionally identical across arbitrarily many DecapsStar()
 // calls unless K.Decaps(dk, ctStar) != ssStar (covering both wrong-secret failures and
 // explicit rejection None on an honest challenge ciphertext).
-// Therefore Adv^{ExplicitKEMCorrectnessWithDK}(A) <= delta for every adversary A (tight).
-import '../../primitives/OptionExplicitKEM.primitive';
+// Therefore Adv^{ExplicitKEM_CorrectnessWithDK}(A) <= delta for every adversary A (tight).
+import '../../primitives/ExplicitKEM.primitive';
 
-Game FromDecaps(OptionExplicitKEM K) {
+Game FromDecaps(ExplicitKEM K) {
     K.DecapsKey dk;
     K.Ciphertext ctStar;
 
@@ -24,7 +24,7 @@ Game FromDecaps(OptionExplicitKEM K) {
     }
 }
 
-Game FromEncaps(OptionExplicitKEM K) {
+Game FromEncaps(ExplicitKEM K) {
     K.DecapsKey dk;
     K.Ciphertext ctStar;
     K.SharedSecret ssStar;
@@ -40,4 +40,4 @@ Game FromEncaps(OptionExplicitKEM K) {
     }
 }
 
-export as ExplicitKEMCorrectnessWithDK;
+export as ExplicitKEM_CorrectnessWithDK;

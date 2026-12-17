@@ -4,19 +4,19 @@
 // Captures the assumption that K.KeyGen() is indistinguishable from sampling a
 // uniform seed and calling K.DeriveKeyPair(seed).
 
-import '../../primitives/OptionExplicitKEM.primitive';
+import '../../primitives/ExplicitKEM.primitive';
 
-Game FromDeriveKeyPair(OptionExplicitKEM K) {
+Game FromDeriveKeyPair(ExplicitKEM K) {
     [K.EncapsKey, K.DecapsKey] Generate() {
         BitString<K.Nseed> seed <- BitString<K.Nseed>;
         return K.DeriveKeyPair(seed);
     }
 }
 
-Game FromKeyGen(OptionExplicitKEM K) {
+Game FromKeyGen(ExplicitKEM K) {
     [K.EncapsKey, K.DecapsKey] Generate() {
         return K.KeyGen();
     }
 }
 
-export as OptionExplicitKEMKeyGenEquiv;
+export as ExplicitKEM_KeyGenEquiv;

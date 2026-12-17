@@ -2,7 +2,7 @@
 // Section Error Handling: Decaps returns SharedSecret? (None models explicit rejection / bot).
 // No dummy shared-secret value exists on rejection, and a hybrid combiner never invokes
 // KDF when either component returns None.
-Primitive OptionExplicitKEM(Int Nseed, Int Nss, Int Nct, Int Nek, Set SharedSecretSpace, Set CiphertextSpace, Set EncapsKeySpace, Set DecapsKeySpace) {
+Primitive ExplicitKEM(Int Nseed, Int Nss, Int Nct, Int Nek, Set SharedSecretSpace, Set CiphertextSpace, Set EncapsKeySpace, Set DecapsKeySpace) {
     Int Nseed = Nseed;
     Int Nss = Nss;
     Int Nct = Nct;
