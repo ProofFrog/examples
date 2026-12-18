@@ -1,0 +1,26 @@
+// Explicit-rejection MALSEED-BIND-K-PK (CDM24 Fig. 6 mode g = 2 with seed-derived key pair).
+// Adversary chooses an encapsulation key ek0 with randomness r0, a seed seed1
+// (from which canonical [ek1, dk1] = DeriveKeyPair(seed1) is derived), and ct1,
+// winning when EncapsDerand(ek0, r0) and Decaps(dk1, ct1) both succeed with the
+// same shared secret under distinct public keys ek0 != ek1.
+
+import '../../../primitives/TaggedExplicitKEM.primitive';
+
+Game Breakable(TaggedExplicitKEM K) {
+    Bool Challenge(K.EncapsKey ek0, BitString<K.Nrand> r0, BitString<K.Nseed> seed1, K.Ciphertext ct1) {
+        [Bool, K.SharedSecret, K.Ciphertext] [ok0, ss0, ct0] = K.EncapsDerand(ek0, r0);
+        [K.EncapsKey, K.DecapsKey] [ek1, dk1] = K.DeriveKeyPair(seed1);
+        [Bool, K.SharedSecret] [ok1, ss1] = K.Decaps(dk1, ct1);
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        return ss0 == ss1 && ek0 != ek1;
+    }
+}
+
+Game Unbreakable(TaggedExplicitKEM K) {
+    Bool Challenge(K.EncapsKey ek0, BitString<K.Nrand> r0, BitString<K.Nseed> seed1, K.Ciphertext ct1) {
+        return false;
+    }
+}
+
+export as TaggedExplicitMALSEED_BIND_K_PK_MIXED;

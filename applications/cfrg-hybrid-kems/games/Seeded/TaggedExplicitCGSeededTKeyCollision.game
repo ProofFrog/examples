@@ -1,0 +1,73 @@
+// Helper: collision of the traditional public keys of two TaggedExplicitCG_seedbased
+// key pairs, with the seeds exposed (matching ProofFrog/examples
+// Seeded/CGSeededTKeyCollision.game).
+//
+// Two hybrid seeds seed_0, seed_1 are sampled and handed to the adversary.
+// Each is expanded with the PRG G exactly as TaggedExplicitCG_seedbased.DeriveKeyPair
+// does, and the nominal-group half yields ek_T_i = ExpGen(RandomScalar(seed_T_i)).
+//
+// Both sides raise the flag `bad` in Initialize exactly when ek_T_0 == ek_T_1.
+// Real:  Collided reports the flag.
+// Ideal: Collided always answers false.
+//
+// proofs/CG/TaggedExplicitCG_seedbased_TKeyCollisionEvent.proof proves
+// `event bad of TaggedExplicitCGSeededTKeyCollision(...) at Initialize`: with seeds
+// hidden, Pr[bad] <= Adv^{PRGSec}_G (2 queries) + Adv^{TaggedExplicitNGKeyCollision}_NG.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/TaggedExplicitNominalGroup.primitive';
+import '../../primitives/PRG.primitive';
+
+Game Real(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, PRG G) {
+    NG.Element ek_T_0;
+    NG.Element ek_T_1;
+    Bool bad;
+
+    [BitString<G.lambda>, BitString<G.lambda>] Initialize() {
+        bad = false;
+        BitString<G.lambda> seed_0 <- BitString<G.lambda>;
+        BitString<G.lambda> seed_1 <- BitString<G.lambda>;
+        BitString<G.lambda + G.stretch> seed_full_0 = G.evaluate(seed_0);
+        BitString<G.lambda + G.stretch> seed_full_1 = G.evaluate(seed_1);
+        BitString<NG.Nseed> seed_T_0 = seed_full_0[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        BitString<NG.Nseed> seed_T_1 = seed_full_1[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        ek_T_0 = NG.ExpGen(NG.RandomScalar(seed_T_0));
+        ek_T_1 = NG.ExpGen(NG.RandomScalar(seed_T_1));
+        if (ek_T_0 == ek_T_1) {
+            bad = true;
+        }
+        return [seed_0, seed_1];
+    }
+
+    Bool Collided() {
+        return bad;
+    }
+}
+
+Game Ideal(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, PRG G) {
+    NG.Element ek_T_0;
+    NG.Element ek_T_1;
+    Bool bad;
+
+    [BitString<G.lambda>, BitString<G.lambda>] Initialize() {
+        bad = false;
+        BitString<G.lambda> seed_0 <- BitString<G.lambda>;
+        BitString<G.lambda> seed_1 <- BitString<G.lambda>;
+        BitString<G.lambda + G.stretch> seed_full_0 = G.evaluate(seed_0);
+        BitString<G.lambda + G.stretch> seed_full_1 = G.evaluate(seed_1);
+        BitString<NG.Nseed> seed_T_0 = seed_full_0[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        BitString<NG.Nseed> seed_T_1 = seed_full_1[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        ek_T_0 = NG.ExpGen(NG.RandomScalar(seed_T_0));
+        ek_T_1 = NG.ExpGen(NG.RandomScalar(seed_T_1));
+        if (ek_T_0 == ek_T_1) {
+            bad = true;
+        }
+        return [seed_0, seed_1];
+    }
+
+    Bool Collided() {
+        return false;
+    }
+}
+
+export as TaggedExplicitCGSeededTKeyCollision;

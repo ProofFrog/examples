@@ -1,0 +1,23 @@
+// Explicit-rejection MAL-BIND-K-CT (DIFFKEY, Seeded format: distinct seeds seed0 != seed1
+// and distinct ciphertexts ct0 != ct1).
+import '../../../primitives/TaggedExplicitKEM.primitive';
+
+Game Breakable(TaggedExplicitKEM K) {
+    Bool Challenge(BitString<K.Nseed> seed0, BitString<K.Nseed> seed1, K.Ciphertext ct0, K.Ciphertext ct1) {
+        [K.EncapsKey, K.DecapsKey] [ek0, dk0] = K.DeriveKeyPair(seed0);
+        [K.EncapsKey, K.DecapsKey] [ek1, dk1] = K.DeriveKeyPair(seed1);
+        [Bool, K.SharedSecret] [ok0, ss0] = K.Decaps(dk0, ct0);
+        [Bool, K.SharedSecret] [ok1, ss1] = K.Decaps(dk1, ct1);
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        return ss0 == ss1 && ct0 != ct1 && seed0 != seed1;
+    }
+}
+
+Game Unbreakable(TaggedExplicitKEM K) {
+    Bool Challenge(BitString<K.Nseed> seed0, BitString<K.Nseed> seed1, K.Ciphertext ct0, K.Ciphertext ct1) {
+        return false;
+    }
+}
+
+export as TaggedExplicitMAL_BIND_K_CT_DIFFKEY_Seeded;

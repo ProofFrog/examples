@@ -1,0 +1,78 @@
+// Proof: TaggedExplicitUG_expanded satisfies TaggedExplicitMAL_BIND_K_CT_MIXED (CDM24 Fig. 6 mode g = 2)
+// from KDFCollisionResistance(H) alone.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/TaggedExplicitNominalGroup.primitive';
+import '../../primitives/PRG.primitive';
+import '../../primitives/KDF.primitive';
+import '../../primitives/Label.primitive';
+import '../../schemes/UG/TaggedExplicitUG_expanded.scheme';
+import '../../games/KEM/Binding/TaggedExplicitMAL_BIND_K_CT_MIXED.game';
+import '../../games/KDF/KDFCollisionResistance.game';
+
+proof:
+
+let:
+    Int kem_pq_nseed;
+    Int kem_pq_nrand;
+    Int kem_pq_nss;
+    Int kem_pq_nct;
+    Int kem_pq_nek;
+    Int ng_nseed;
+    Int ng_nss;
+    Int ng_nelem;
+    Int kdf_nout;
+    Int nlabel;
+    Set KEMPQCiphertextSpace;
+    Set KEMPQEncapsKeySpace;
+    Set KEMPQDecapsKeySpace;
+    Set NGElementSpace;
+    Set NGScalarSpace;
+    TaggedExplicitKEM KEM_PQ = TaggedExplicitKEM(kem_pq_nseed, kem_pq_nrand, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+                                     BitString<kem_pq_nss>, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
+    TaggedExplicitNominalGroup NG = TaggedExplicitNominalGroup(ng_nseed, ng_nelem, ng_nss, NGElementSpace, NGScalarSpace, BitString<ng_nss>);
+    PRG G = PRG(kem_pq_nseed, ng_nseed);
+    KDF H = KDF(kem_pq_nss + ng_nss + kem_pq_nct + ng_nelem + kem_pq_nek + ng_nelem + nlabel, kdf_nout);
+    Label L = Label(nlabel);
+    TaggedExplicitUG_expanded hybrid = TaggedExplicitUG_expanded(KEM_PQ, NG, G, H, L);
+
+assume:
+    KDFCollisionResistance(H);
+
+theorem:
+    TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid);
+
+bound:
+    advantage(KDFCollisionResistance(H) compose R);
+
+games:
+    TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Breakable against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary;
+    KDFCollisionResistance(H).Breakable   compose R(KEM_PQ, NG, H, L, hybrid) against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary;
+    KDFCollisionResistance(H).Unbreakable compose R(KEM_PQ, NG, H, L, hybrid) against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary;
+    TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Unbreakable against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary;
+
+Reduction R(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, KDF H, Label L, TaggedExplicitUG_expanded hybrid)
+    compose KDFCollisionResistance(H) against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary {
+
+    Bool Challenge(hybrid.EncapsKey ek0, BitString<hybrid.Nrand> r0, hybrid.DecapsKey dk1, hybrid.Ciphertext ct1) {
+        [Bool, KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ok_PQ_0, ss_PQ_0, ct_PQ_0] = KEM_PQ.EncapsDerand(ek0[0], r0[0 : KEM_PQ.Nrand]);
+        NG.Scalar sk_E_0 = NG.RandomScalar(r0[KEM_PQ.Nrand : KEM_PQ.Nrand + NG.Nseed]);
+        NG.Element ct_T_0 = NG.ExpGen(sk_E_0);
+        [Bool, NG.Element] [ok_exp_0, pt_0] = NG.Exp(ek0[1], sk_E_0);
+        [Bool, NG.SharedSecret] [ok_ss_0, ss_T_0] = NG.ElementToSharedSecret(pt_0);
+        BitString<H.Nin> kdf_in_0 = KEM_PQ.EncodeSharedSecret(ss_PQ_0) || NG.EncodeSharedSecret(ss_T_0) || KEM_PQ.EncodeCiphertext(ct_PQ_0) || NG.Encode(ct_T_0) || KEM_PQ.EncodeEncapsKey(ek0[0]) || NG.Encode(ek0[1]) || L.get();
+
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_1, ss_PQ_1] = KEM_PQ.Decaps(dk1[0], ct1[0]);
+        [Bool, NG.Element] [ok_exp_1, pt_1] = NG.Exp(ct1[1], dk1[2]);
+        [Bool, NG.SharedSecret] [ok_ss_1, ss_T_1] = NG.ElementToSharedSecret(pt_1);
+        BitString<H.Nin> kdf_in_1 = KEM_PQ.EncodeSharedSecret(ss_PQ_1) || NG.EncodeSharedSecret(ss_T_1) || KEM_PQ.EncodeCiphertext(ct1[0]) || NG.Encode(ct1[1]) || KEM_PQ.EncodeEncapsKey(dk1[1]) || NG.Encode(dk1[3]) || L.get();
+
+        hybrid.Ciphertext ct0 = [ct_PQ_0, ct_T_0];
+        Bool ok0 = ok_PQ_0 && ok_exp_0 && ok_ss_0;
+        Bool ok1 = ok_PQ_1 && ok_exp_1 && ok_ss_1;
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        if (ct0 == ct1) { return false; }
+        return challenger.Challenge(kdf_in_0, kdf_in_1);
+    }
+}

@@ -1,0 +1,24 @@
+// Explicit-rejection MAL-BIND-K-CT (CDM24 Fig. 6 mode g = 0: EncapsDerand / EncapsDerand).
+// Adversary chooses two arbitrary encapsulation keys ek0, ek1 and randomness r0, r1,
+// winning when both encapsulations succeed (ok0 && ok1), produce the same shared secret,
+// and yield distinct ciphertexts ct0 != ct1.
+
+import '../../../primitives/TaggedExplicitKEM.primitive';
+
+Game Breakable(TaggedExplicitKEM K) {
+    Bool Challenge(K.EncapsKey ek0, BitString<K.Nrand> r0, K.EncapsKey ek1, BitString<K.Nrand> r1) {
+        [Bool, K.SharedSecret, K.Ciphertext] [ok0, ss0, ct0] = K.EncapsDerand(ek0, r0);
+        [Bool, K.SharedSecret, K.Ciphertext] [ok1, ss1, ct1] = K.EncapsDerand(ek1, r1);
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        return ss0 == ss1 && ct0 != ct1;
+    }
+}
+
+Game Unbreakable(TaggedExplicitKEM K) {
+    Bool Challenge(K.EncapsKey ek0, BitString<K.Nrand> r0, K.EncapsKey ek1, BitString<K.Nrand> r1) {
+        return false;
+    }
+}
+
+export as TaggedExplicitMAL_BIND_K_CT_ENCAPS;

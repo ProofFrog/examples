@@ -1,0 +1,92 @@
+// Generic proof that ExplicitMALSEED-BIND-K-CT-SAMEKEY implies
+// ExplicitLEAK-BIND-K-CT-SAMEKEY for any explicit-rejection KEM whose
+// KeyGen is indistinguishable from DeriveKeyPair on a uniform seed
+// (TaggedExplicitKEMKeyGenEquiv). Mirrors PR #58 under explicit rejection.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../games/KEM/TaggedExplicitKEMKeyGenEquiv.game';
+import '../../games/KEM/Binding/TaggedExplicitLEAK_BIND_K_CT_SAMEKEY.game';
+import '../../games/KEM/Binding/TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY.game';
+
+proof:
+
+let:
+    Int Nseed;
+    Int Nrand;
+    Int Nss;
+    Int Nct;
+    Int Nek;
+    Set SharedSecretSpace;
+    Set CiphertextSpace;
+    Set EncapsKeySpace;
+    Set DecapsKeySpace;
+    TaggedExplicitKEM K = TaggedExplicitKEM(Nseed, Nrand, Nss, Nct, Nek,
+                                SharedSecretSpace, CiphertextSpace, EncapsKeySpace, DecapsKeySpace);
+
+assume:
+    TaggedExplicitKEMKeyGenEquiv(K);
+    TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K);
+
+theorem:
+    TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K);
+
+bound:
+      advantage(TaggedExplicitKEMKeyGenEquiv(K) compose R_KG_L)
+    + advantage(TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K) compose R_Bind)
+    + advantage(TaggedExplicitKEMKeyGenEquiv(K) compose R_KG_R);
+
+games:
+    TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Breakable against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+
+    TaggedExplicitKEMKeyGenEquiv(K).FromKeyGen        compose R_KG_L(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitKEMKeyGenEquiv(K).FromDeriveKeyPair compose R_KG_L(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+
+    TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Breakable   compose R_Bind(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Unbreakable compose R_Bind(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+
+    TaggedExplicitKEMKeyGenEquiv(K).FromDeriveKeyPair compose R_KG_R(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitKEMKeyGenEquiv(K).FromKeyGen        compose R_KG_R(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+
+    TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Unbreakable against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+
+Reduction R_KG_L(TaggedExplicitKEM K) compose TaggedExplicitKEMKeyGenEquiv(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary {
+    K.DecapsKey dk0;
+
+    [K.EncapsKey, K.DecapsKey] Initialize() {
+        [K.EncapsKey, K.DecapsKey] [ek0, dk0] = challenger.Generate();
+        return [ek0, dk0];
+    }
+
+    Bool Challenge(K.Ciphertext ct0, K.Ciphertext ct1) {
+        [Bool, K.SharedSecret] [ok0, ss0] = K.Decaps(dk0, ct0);
+        [Bool, K.SharedSecret] [ok1, ss1] = K.Decaps(dk0, ct1);
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        return ss0 == ss1 && ct0 != ct1;
+    }
+}
+
+Reduction R_Bind(TaggedExplicitKEM K) compose TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary {
+    BitString<K.Nseed> seed;
+    K.DecapsKey dk0;
+
+    [K.EncapsKey, K.DecapsKey] Initialize() {
+        seed <- BitString<K.Nseed>;
+        [K.EncapsKey, K.DecapsKey] [ek0, dk0] = K.DeriveKeyPair(seed);
+        return [ek0, dk0];
+    }
+
+    Bool Challenge(K.Ciphertext ct0, K.Ciphertext ct1) {
+        return challenger.Challenge(seed, ct0, ct1);
+    }
+}
+
+Reduction R_KG_R(TaggedExplicitKEM K) compose TaggedExplicitKEMKeyGenEquiv(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary {
+    [K.EncapsKey, K.DecapsKey] Initialize() {
+        return challenger.Generate();
+    }
+
+    Bool Challenge(K.Ciphertext ct0, K.Ciphertext ct1) {
+        return false;
+    }
+}

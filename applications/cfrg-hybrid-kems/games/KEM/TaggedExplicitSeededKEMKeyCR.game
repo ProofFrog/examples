@@ -1,0 +1,33 @@
+// Collision resistance of the seeded traditional KEM key-derivation map
+// f_T(s) = KEM_T.DeriveKeyPair(G.evaluate(s)[offset : offset + KEM_T.Nseed])[0].
+//
+// Instantiating this assumption requires modeling G as a random oracle in the
+// ROM or QROM together with negligible public-key collision probability for KEM_T;
+// standard-model PRG security alone does not imply collision resistance when
+// the adversary chooses both seeds. With G modeled as a random oracle making
+// q_G queries, the advantage is bounded by q_G*(q_G - 1)/2 * gamma_T in the
+// classical ROM (where gamma_T is the honest public-key collision probability
+// of KEM_T), and O(q_G^3 * p_max) in the QROM when derived public keys are
+// uniform or bounded-multiplicity with max point probability p_max (without
+// relying on discrete-log or IND-CCA hardness of KEM_T).
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/PRG.primitive';
+
+Game Breakable(TaggedExplicitKEM KEM_T, PRG G, Int offset) {
+    Bool Challenge(BitString<G.lambda> seed0, BitString<G.lambda> seed1) {
+        BitString<G.lambda + G.stretch> full0 = G.evaluate(seed0);
+        BitString<G.lambda + G.stretch> full1 = G.evaluate(seed1);
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek0, dk0] = KEM_T.DeriveKeyPair(full0[offset : offset + KEM_T.Nseed]);
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek1, dk1] = KEM_T.DeriveKeyPair(full1[offset : offset + KEM_T.Nseed]);
+        return ek0 == ek1 && seed0 != seed1;
+    }
+}
+
+Game Unbreakable(TaggedExplicitKEM KEM_T, PRG G, Int offset) {
+    Bool Challenge(BitString<G.lambda> seed0, BitString<G.lambda> seed1) {
+        return false;
+    }
+}
+
+export as TaggedExplicitSeededKEMKeyCR;

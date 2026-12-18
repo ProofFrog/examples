@@ -1,0 +1,22 @@
+// Explicit-rejection MALSEED-BIND-K-CT (SAMEKEY):
+// adversary chooses an arbitrary seed and two distinct ciphertexts ct0 != ct1.
+import '../../../primitives/TaggedExplicitKEM.primitive';
+
+Game Breakable(TaggedExplicitKEM K) {
+    Bool Challenge(BitString<K.Nseed> seed, K.Ciphertext ct0, K.Ciphertext ct1) {
+        [K.EncapsKey, K.DecapsKey] [ek, dk] = K.DeriveKeyPair(seed);
+        [Bool, K.SharedSecret] [ok0, ss0] = K.Decaps(dk, ct0);
+        [Bool, K.SharedSecret] [ok1, ss1] = K.Decaps(dk, ct1);
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        return ss0 == ss1 && ct0 != ct1;
+    }
+}
+
+Game Unbreakable(TaggedExplicitKEM K) {
+    Bool Challenge(BitString<K.Nseed> seed, K.Ciphertext ct0, K.Ciphertext ct1) {
+        return false;
+    }
+}
+
+export as TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY;

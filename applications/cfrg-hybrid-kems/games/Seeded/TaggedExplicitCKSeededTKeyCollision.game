@@ -1,0 +1,73 @@
+// Helper: collision of the traditional encapsulation keys of two
+// TaggedExplicitCK_seedbased key pairs, with the seeds exposed (matching
+// ProofFrog/examples Seeded/CKSeededTKeyCollision.game).
+//
+// Two hybrid seeds seed_0, seed_1 are sampled and handed to the adversary.
+// Each is expanded with the PRG G exactly as TaggedExplicitCK_seedbased.DeriveKeyPair
+// does, and the KEM_T half yields (ek_T_i, dk_T_i) = KEM_T.DeriveKeyPair(seed_T_i).
+//
+// Both sides raise the flag `bad` in Initialize exactly when ek_T_0 == ek_T_1.
+// Real:  Collided reports the flag.
+// Ideal: Collided always answers false.
+//
+// proofs/CK/TaggedExplicitCK_seedbased_TKeyCollisionEvent.proof proves
+// `event bad of TaggedExplicitCKSeededTKeyCollision(...) at Initialize`: with seeds
+// hidden, Pr[bad] <= Adv^{PRGSec}_G (2 queries) + Adv^{TaggedExplicitKEMKeyGenEquiv}_{KEM_T}
+//                    + Adv^{TaggedExplicitKEMKeyCollision}_{KEM_T}.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/PRG.primitive';
+
+Game Real(TaggedExplicitKEM KEM_PQ, TaggedExplicitKEM KEM_T, PRG G) {
+    KEM_T.EncapsKey ek_T_0;
+    KEM_T.EncapsKey ek_T_1;
+    Bool bad;
+
+    [BitString<G.lambda>, BitString<G.lambda>] Initialize() {
+        bad = false;
+        BitString<G.lambda> seed_0 <- BitString<G.lambda>;
+        BitString<G.lambda> seed_1 <- BitString<G.lambda>;
+        BitString<G.lambda + G.stretch> seed_full_0 = G.evaluate(seed_0);
+        BitString<G.lambda + G.stretch> seed_full_1 = G.evaluate(seed_1);
+        BitString<KEM_T.Nseed> seed_T_0 = seed_full_0[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
+        BitString<KEM_T.Nseed> seed_T_1 = seed_full_1[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_0, dk_T_0] = KEM_T.DeriveKeyPair(seed_T_0);
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_1, dk_T_1] = KEM_T.DeriveKeyPair(seed_T_1);
+        if (ek_T_0 == ek_T_1) {
+            bad = true;
+        }
+        return [seed_0, seed_1];
+    }
+
+    Bool Collided() {
+        return bad;
+    }
+}
+
+Game Ideal(TaggedExplicitKEM KEM_PQ, TaggedExplicitKEM KEM_T, PRG G) {
+    KEM_T.EncapsKey ek_T_0;
+    KEM_T.EncapsKey ek_T_1;
+    Bool bad;
+
+    [BitString<G.lambda>, BitString<G.lambda>] Initialize() {
+        bad = false;
+        BitString<G.lambda> seed_0 <- BitString<G.lambda>;
+        BitString<G.lambda> seed_1 <- BitString<G.lambda>;
+        BitString<G.lambda + G.stretch> seed_full_0 = G.evaluate(seed_0);
+        BitString<G.lambda + G.stretch> seed_full_1 = G.evaluate(seed_1);
+        BitString<KEM_T.Nseed> seed_T_0 = seed_full_0[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
+        BitString<KEM_T.Nseed> seed_T_1 = seed_full_1[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_0, dk_T_0] = KEM_T.DeriveKeyPair(seed_T_0);
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_1, dk_T_1] = KEM_T.DeriveKeyPair(seed_T_1);
+        if (ek_T_0 == ek_T_1) {
+            bad = true;
+        }
+        return [seed_0, seed_1];
+    }
+
+    Bool Collided() {
+        return false;
+    }
+}
+
+export as TaggedExplicitCKSeededTKeyCollision;

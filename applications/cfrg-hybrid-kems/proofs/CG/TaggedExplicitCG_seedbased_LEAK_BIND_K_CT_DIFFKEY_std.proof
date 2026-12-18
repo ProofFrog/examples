@@ -1,0 +1,213 @@
+// Proof that TaggedExplicitCG_seedbased satisfies LEAK-BIND-K-CT (DIFFKEY) in the
+// standard model under explicit rejection (PR #130 Section Error Handling).
+//
+// Extends ProofFrog/examples PR #56 (StarFighters Theorem 28, ePrint 2025/1397)
+// to explicit-rejection components without random-oracle assumptions on PRG
+// and without binding assumptions on KEM_PQ.
+//
+// Win condition: both Decaps calls succeed (ok0 && ok1), produce equal shared
+// secrets, and ct0 != ct1. Because C2PRICombiner hashes ek_T and ct_T at fixed
+// offsets, equal KDF inputs with ct_PQ_0 != ct_PQ_1 force ek_T_0 == ek_T_1,
+// which is excluded by TaggedExplicitCG_seedbased_TKeyCollisionEvent.proof.
+//
+// Game sequence (6 entries, 5 hops):
+//   0. TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Breakable
+//   1. TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Real  compose R_Coll  (equiv)
+//   2. TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Ideal compose R_Coll  (up to bad; event lemma)
+//   3. KDFCollisionResistance(H).Breakable                compose R_KDF   (equiv)
+//   4. KDFCollisionResistance(H).Unbreakable              compose R_KDF   (assumption)
+//   5. TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Unbreakable
+//
+// Assumptions: KDFCollisionResistance(H); lemma: event bad of
+// TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G) at Initialize.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/TaggedExplicitNominalGroup.primitive';
+import '../../primitives/PRG.primitive';
+import '../../primitives/KDF.primitive';
+import '../../primitives/Label.primitive';
+import '../../schemes/CG/TaggedExplicitCG_seedbased.scheme';
+import '../../games/KEM/Binding/TaggedExplicitLEAK_BIND_K_CT_DIFFKEY.game';
+import '../../games/KDF/KDFCollisionResistance.game';
+import '../../games/Seeded/TaggedExplicitCGSeededTKeyCollision.game';
+
+proof:
+
+let:
+    Int kem_pq_nseed;
+    Int kem_pq_nrand;
+    Int kem_pq_nss;
+    Int kem_pq_nct;
+    Int kem_pq_nek;
+    Int ng_nseed;
+    Int ng_nss;
+    Int ng_nelem;
+    Int kdf_nout;
+    Int nlabel;
+    Set KEMPQCiphertextSpace;
+    Set KEMPQEncapsKeySpace;
+    Set KEMPQDecapsKeySpace;
+    Set NGElementSpace;
+    Set NGScalarSpace;
+    TaggedExplicitKEM KEM_PQ = TaggedExplicitKEM(kem_pq_nseed, kem_pq_nrand, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+                                     BitString<kem_pq_nss>, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
+    TaggedExplicitNominalGroup NG = TaggedExplicitNominalGroup(ng_nseed, ng_nelem, ng_nss,
+                                                   NGElementSpace, NGScalarSpace, BitString<ng_nss>);
+    PRG G = PRG(kem_pq_nseed, ng_nseed);
+    KDF H = KDF(kem_pq_nss + ng_nss + ng_nelem + ng_nelem + nlabel, kdf_nout);
+    Label L = Label(nlabel);
+    TaggedExplicitCG_seedbased hybrid = TaggedExplicitCG_seedbased(KEM_PQ, NG, G, H, L);
+
+assume:
+    KDFCollisionResistance(H);
+
+lemma:
+    event bad of TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G) at Initialize by 'TaggedExplicitCG_seedbased_TKeyCollisionEvent.proof';
+
+theorem:
+    TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid);
+
+bound:
+      advantage(event bad of TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G) at Initialize compose R_Coll)
+    + advantage(KDFCollisionResistance(H) compose R_KDF);
+
+games:
+    TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Breakable against TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Adversary;
+
+    TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Real  compose R_Coll(KEM_PQ, NG, G, H, L, hybrid) against TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Adversary;
+    TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Ideal compose R_Coll(KEM_PQ, NG, G, H, L, hybrid) against TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Adversary;
+
+    KDFCollisionResistance(H).Breakable   compose R_KDF(KEM_PQ, NG, G, H, L, hybrid) against TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Adversary;
+    KDFCollisionResistance(H).Unbreakable compose R_KDF(KEM_PQ, NG, G, H, L, hybrid) against TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Adversary;
+
+    TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Unbreakable against TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Adversary;
+
+// R_Coll: takes two hybrid seeds from TaggedExplicitCGSeededTKeyCollision, derives
+// both key pairs, masks rejected decapsulations, and delegates the
+// equal-KDF-input with ct_PQ_0 != ct_PQ_1 case (which forces ek_T_0 == ek_T_1)
+// to challenger.Collided().
+Reduction R_Coll(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, PRG G, KDF H, Label L, TaggedExplicitCG_seedbased hybrid)
+    compose TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G) against TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Adversary {
+
+    KEM_PQ.EncapsKey ek_PQ_0;
+    KEM_PQ.EncapsKey ek_PQ_1;
+    KEM_PQ.DecapsKey dk_PQ_0;
+    KEM_PQ.DecapsKey dk_PQ_1;
+    NG.Scalar dk_T_0;
+    NG.Scalar dk_T_1;
+    NG.Element ek_T_0;
+    NG.Element ek_T_1;
+
+    [hybrid.EncapsKey, hybrid.DecapsKey, hybrid.EncapsKey, hybrid.DecapsKey] Initialize() {
+        [BitString<G.lambda>, BitString<G.lambda>] [seed_0, seed_1] = challenger.Initialize();
+        BitString<G.lambda + G.stretch> seed_full_0 = G.evaluate(seed_0);
+        BitString<G.lambda + G.stretch> seed_full_1 = G.evaluate(seed_1);
+        BitString<KEM_PQ.Nseed> seed_PQ_0 = seed_full_0[0 : KEM_PQ.Nseed];
+        BitString<KEM_PQ.Nseed> seed_PQ_1 = seed_full_1[0 : KEM_PQ.Nseed];
+        BitString<NG.Nseed> seed_T_0 = seed_full_0[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        BitString<NG.Nseed> seed_T_1 = seed_full_1[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_0, dk_PQ_0] = KEM_PQ.DeriveKeyPair(seed_PQ_0);
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_1, dk_PQ_1] = KEM_PQ.DeriveKeyPair(seed_PQ_1);
+        dk_T_0 = NG.RandomScalar(seed_T_0);
+        dk_T_1 = NG.RandomScalar(seed_T_1);
+        ek_T_0 = NG.ExpGen(dk_T_0);
+        ek_T_1 = NG.ExpGen(dk_T_1);
+        return [[ek_PQ_0, ek_T_0], seed_0, [ek_PQ_1, ek_T_1], seed_1];
+    }
+
+    Bool Challenge(hybrid.Ciphertext ct0, hybrid.Ciphertext ct1) {
+        KEM_PQ.Ciphertext ct_PQ_0 = ct0[0];
+        NG.Element        ct_T_0  = ct0[1];
+        KEM_PQ.Ciphertext ct_PQ_1 = ct1[0];
+        NG.Element        ct_T_1  = ct1[1];
+
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_0, ss_PQ_0] = KEM_PQ.Decaps(dk_PQ_0, ct_PQ_0);
+        [Bool, NG.Element] [ok_exp_0, pt_0] = NG.Exp(ct_T_0, dk_T_0);
+        [Bool, NG.SharedSecret] [ok_ss_0, ss_T_0] = NG.ElementToSharedSecret(pt_0);
+        Bool ok0 = ok_PQ_0 && ok_exp_0 && ok_ss_0;
+
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_1, ss_PQ_1] = KEM_PQ.Decaps(dk_PQ_1, ct_PQ_1);
+        [Bool, NG.Element] [ok_exp_1, pt_1] = NG.Exp(ct_T_1, dk_T_1);
+        [Bool, NG.SharedSecret] [ok_ss_1, ss_T_1] = NG.ElementToSharedSecret(pt_1);
+        Bool ok1 = ok_PQ_1 && ok_exp_1 && ok_ss_1;
+
+        BitString<H.Nin> kdf_in_0 = KEM_PQ.EncodeSharedSecret(ss_PQ_0) || NG.EncodeSharedSecret(ss_T_0) || NG.Encode(ct_T_0) || NG.Encode(ek_T_0) || L.get();
+        BitString<H.Nin> kdf_in_1 = KEM_PQ.EncodeSharedSecret(ss_PQ_1) || NG.EncodeSharedSecret(ss_T_1) || NG.Encode(ct_T_1) || NG.Encode(ek_T_1) || L.get();
+
+        if (!ok0) {
+            return false;
+        }
+        if (!ok1) {
+            return false;
+        }
+        if (kdf_in_0 == kdf_in_1 && ct_PQ_0 != ct_PQ_1) {
+            return challenger.Collided();
+        }
+        return H.evaluate(kdf_in_0) == H.evaluate(kdf_in_1) && ct0 != ct1;
+    }
+}
+
+// R_KDF: reduction to KDFCollisionResistance(H). Generates both seeded key
+// pairs locally, masks rejected decapsulations, and forwards KDF inputs
+// whenever ct0 != ct1.
+Reduction R_KDF(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, PRG G, KDF H, Label L, TaggedExplicitCG_seedbased hybrid)
+    compose KDFCollisionResistance(H) against TaggedExplicitLEAK_BIND_K_CT_DIFFKEY(hybrid).Adversary {
+
+    KEM_PQ.EncapsKey ek_PQ_0;
+    KEM_PQ.EncapsKey ek_PQ_1;
+    KEM_PQ.DecapsKey dk_PQ_0;
+    KEM_PQ.DecapsKey dk_PQ_1;
+    NG.Scalar dk_T_0;
+    NG.Scalar dk_T_1;
+    NG.Element ek_T_0;
+    NG.Element ek_T_1;
+
+    [hybrid.EncapsKey, hybrid.DecapsKey, hybrid.EncapsKey, hybrid.DecapsKey] Initialize() {
+        BitString<G.lambda> seed_0 <- BitString<G.lambda>;
+        BitString<G.lambda> seed_1 <- BitString<G.lambda>;
+        BitString<G.lambda + G.stretch> seed_full_0 = G.evaluate(seed_0);
+        BitString<G.lambda + G.stretch> seed_full_1 = G.evaluate(seed_1);
+        BitString<KEM_PQ.Nseed> seed_PQ_0 = seed_full_0[0 : KEM_PQ.Nseed];
+        BitString<KEM_PQ.Nseed> seed_PQ_1 = seed_full_1[0 : KEM_PQ.Nseed];
+        BitString<NG.Nseed> seed_T_0 = seed_full_0[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        BitString<NG.Nseed> seed_T_1 = seed_full_1[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_0, dk_PQ_0] = KEM_PQ.DeriveKeyPair(seed_PQ_0);
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_1, dk_PQ_1] = KEM_PQ.DeriveKeyPair(seed_PQ_1);
+        dk_T_0 = NG.RandomScalar(seed_T_0);
+        dk_T_1 = NG.RandomScalar(seed_T_1);
+        ek_T_0 = NG.ExpGen(dk_T_0);
+        ek_T_1 = NG.ExpGen(dk_T_1);
+        return [[ek_PQ_0, ek_T_0], seed_0, [ek_PQ_1, ek_T_1], seed_1];
+    }
+
+    Bool Challenge(hybrid.Ciphertext ct0, hybrid.Ciphertext ct1) {
+        KEM_PQ.Ciphertext ct_PQ_0 = ct0[0];
+        NG.Element        ct_T_0  = ct0[1];
+        KEM_PQ.Ciphertext ct_PQ_1 = ct1[0];
+        NG.Element        ct_T_1  = ct1[1];
+
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_0, ss_PQ_0] = KEM_PQ.Decaps(dk_PQ_0, ct_PQ_0);
+        [Bool, NG.Element] [ok_exp_0, pt_0] = NG.Exp(ct_T_0, dk_T_0);
+        [Bool, NG.SharedSecret] [ok_ss_0, ss_T_0] = NG.ElementToSharedSecret(pt_0);
+        Bool ok0 = ok_PQ_0 && ok_exp_0 && ok_ss_0;
+
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_1, ss_PQ_1] = KEM_PQ.Decaps(dk_PQ_1, ct_PQ_1);
+        [Bool, NG.Element] [ok_exp_1, pt_1] = NG.Exp(ct_T_1, dk_T_1);
+        [Bool, NG.SharedSecret] [ok_ss_1, ss_T_1] = NG.ElementToSharedSecret(pt_1);
+        Bool ok1 = ok_PQ_1 && ok_exp_1 && ok_ss_1;
+
+        BitString<H.Nin> kdf_in_0 = KEM_PQ.EncodeSharedSecret(ss_PQ_0) || NG.EncodeSharedSecret(ss_T_0) || NG.Encode(ct_T_0) || NG.Encode(ek_T_0) || L.get();
+        BitString<H.Nin> kdf_in_1 = KEM_PQ.EncodeSharedSecret(ss_PQ_1) || NG.EncodeSharedSecret(ss_T_1) || NG.Encode(ct_T_1) || NG.Encode(ek_T_1) || L.get();
+
+        if (!ok0) {
+            return false;
+        }
+        if (!ok1) {
+            return false;
+        }
+        if (ct0 == ct1) {
+            return false;
+        }
+        return challenger.Challenge(kdf_in_0, kdf_in_1);
+    }
+}

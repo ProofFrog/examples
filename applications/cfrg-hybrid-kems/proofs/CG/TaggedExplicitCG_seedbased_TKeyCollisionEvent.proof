@@ -1,0 +1,106 @@
+// Bound on the event that two TaggedExplicitCG_seedbased key generations produce the
+// same traditional (nominal-group) public key, in the standard model.
+//
+// TaggedExplicitCGSeededTKeyCollision is an identical-until-bad pair: both sides
+// sample two hybrid seeds, expand each with the PRG G, derive
+// ek_T_i = ExpGen(RandomScalar(seed_T_i)) from the nominal-group halves,
+// raise `bad` in Initialize when ek_T_0 == ek_T_1, and return the seeds.
+// Because the event depends solely on Initialize's coins, it is proved
+// `at Initialize` with the seeds hidden so standard-model PRG security applies.
+//
+// Game sequence:
+//   0. TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Ideal  (stripped to Initialize)
+//   1. PRGSec(G).Real           compose R_PRG  (equiv)
+//   2. PRGSec(G).Random         compose R_PRG  (assumption; 2 queries)
+//   3. TaggedExplicitNGKeyCollision(NG).Real  compose R_NG   (equiv)
+//   4. TaggedExplicitNGKeyCollision(NG).Ideal compose R_NG   (assumption)
+//   terminal: bad is unreachable in game 4
+//
+// Assumptions: PRGSec(G), TaggedExplicitNGKeyCollision(NG).
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/TaggedExplicitNominalGroup.primitive';
+import '../../primitives/PRG.primitive';
+import '../../games/PRG/PRGSec.game';
+import '../../games/Group/TaggedExplicitNGKeyCollision.game';
+import '../../games/Seeded/TaggedExplicitCGSeededTKeyCollision.game';
+
+proof:
+
+let:
+    Int kem_pq_nseed;
+    Int kem_pq_nrand;
+    Int kem_pq_nss;
+    Int kem_pq_nct;
+    Int kem_pq_nek;
+    Int ng_nseed;
+    Int ng_nss;
+    Int ng_nelem;
+    Set KEMPQCiphertextSpace;
+    Set KEMPQEncapsKeySpace;
+    Set KEMPQDecapsKeySpace;
+    Set NGElementSpace;
+    Set NGScalarSpace;
+    TaggedExplicitKEM KEM_PQ = TaggedExplicitKEM(kem_pq_nseed, kem_pq_nrand, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+                                     BitString<kem_pq_nss>, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
+    TaggedExplicitNominalGroup NG = TaggedExplicitNominalGroup(ng_nseed, ng_nelem, ng_nss,
+                                                   NGElementSpace, NGScalarSpace, BitString<ng_nss>);
+    PRG G = PRG(kem_pq_nseed, ng_nseed);
+
+assume:
+    PRGSec(G);
+    TaggedExplicitNGKeyCollision(NG);
+
+theorem:
+    event bad of TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G) at Initialize;
+
+bound:
+      advantage(PRGSec(G) compose R_PRG)
+    + advantage(TaggedExplicitNGKeyCollision(NG) compose R_NG);
+
+games:
+    TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Ideal against TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Adversary;
+
+    PRGSec(G).Real   compose R_PRG(KEM_PQ, NG, G) against TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Adversary;
+    PRGSec(G).Random compose R_PRG(KEM_PQ, NG, G) against TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Adversary;
+
+    TaggedExplicitNGKeyCollision(NG).Real  compose R_NG(KEM_PQ, NG, G) against TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Adversary;
+    TaggedExplicitNGKeyCollision(NG).Ideal compose R_NG(KEM_PQ, NG, G) against TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Adversary;
+
+// R_PRG: obtains two seed expansions from the PRG challenger (under hidden
+// uniform seeds), derives ek_T_0 and ek_T_1 from their nominal-group halves,
+// and raises bad when they collide.
+Reduction R_PRG(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, PRG G)
+    compose PRGSec(G) against TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Adversary {
+
+    Bool bad;
+
+    Void Initialize() {
+        bad = false;
+        BitString<G.lambda + G.stretch> seed_full_0 = challenger.Query();
+        BitString<G.lambda + G.stretch> seed_full_1 = challenger.Query();
+        BitString<NG.Nseed> seed_T_0 = seed_full_0[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        BitString<NG.Nseed> seed_T_1 = seed_full_1[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed];
+        NG.Element ek_T_0 = NG.ExpGen(NG.RandomScalar(seed_T_0));
+        NG.Element ek_T_1 = NG.ExpGen(NG.RandomScalar(seed_T_1));
+        if (ek_T_0 == ek_T_1) {
+            bad = true;
+        }
+    }
+}
+
+// R_NG: after the PRG hop, the nominal-group halves are independent uniform
+// seeds; raise bad whenever the TaggedExplicitNGKeyCollision challenger reports a collision.
+Reduction R_NG(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, PRG G)
+    compose TaggedExplicitNGKeyCollision(NG) against TaggedExplicitCGSeededTKeyCollision(KEM_PQ, NG, G).Adversary {
+
+    Bool bad;
+
+    Void Initialize() {
+        challenger.Initialize();
+        bad = false;
+        if (challenger.Collided()) {
+            bad = true;
+        }
+    }
+}
