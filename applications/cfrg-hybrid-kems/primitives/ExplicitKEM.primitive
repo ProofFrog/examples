@@ -1,0 +1,22 @@
+// Native-option explicit-rejection KEM primitive matching draft-irtf-cfrg-hybrid-kems
+// Section Error Handling: Decaps returns SharedSecret? (None models explicit rejection / bot).
+// No dummy shared-secret value exists on rejection, and a hybrid combiner never invokes
+// KDF when either component returns None.
+Primitive ExplicitKEM(Int Nseed, Int Nss, Int Nct, Int Nek, Set SharedSecretSpace, Set CiphertextSpace, Set EncapsKeySpace, Set DecapsKeySpace) {
+    Int Nseed = Nseed;
+    Int Nss = Nss;
+    Int Nct = Nct;
+    Int Nek = Nek;
+    Set SharedSecret = SharedSecretSpace;
+    Set Ciphertext = CiphertextSpace;
+    Set EncapsKey = EncapsKeySpace;
+    Set DecapsKey = DecapsKeySpace;
+
+    [EncapsKey, DecapsKey] KeyGen();
+    deterministic [EncapsKey, DecapsKey] DeriveKeyPair(BitString<Nseed> seed);
+    [SharedSecret, Ciphertext] Encaps(EncapsKey ek);
+    deterministic SharedSecret? Decaps(DecapsKey dk, Ciphertext ct);
+    deterministic injective BitString<Nss> EncodeSharedSecret(SharedSecret ss);
+    deterministic injective BitString<Nct> EncodeCiphertext(Ciphertext ct);
+    deterministic injective BitString<Nek> EncodeEncapsKey(EncapsKey ek);
+}
