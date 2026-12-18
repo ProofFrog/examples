@@ -1,0 +1,43 @@
+// Generic proof that ExplicitMAL-BIND-K-CT (mode g = 2) implies
+// ExplicitMALSEED-BIND-K-CT (mode g = 2) for any explicit-rejection KEM.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../games/KEM/Binding/TaggedExplicitMALSEED_BIND_K_CT_MIXED.game';
+import '../../games/KEM/Binding/TaggedExplicitMAL_BIND_K_CT_MIXED.game';
+
+proof:
+
+let:
+    Int Nseed;
+    Int Nrand;
+    Int Nss;
+    Int Nct;
+    Int Nek;
+    Set SharedSecretSpace;
+    Set CiphertextSpace;
+    Set EncapsKeySpace;
+    Set DecapsKeySpace;
+    TaggedExplicitKEM K = TaggedExplicitKEM(Nseed, Nrand, Nss, Nct, Nek,
+                                SharedSecretSpace, CiphertextSpace, EncapsKeySpace, DecapsKeySpace);
+
+assume:
+    TaggedExplicitMAL_BIND_K_CT_MIXED(K);
+
+theorem:
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(K);
+
+bound:
+    advantage(TaggedExplicitMAL_BIND_K_CT_MIXED(K) compose R);
+
+games:
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(K).Breakable against TaggedExplicitMALSEED_BIND_K_CT_MIXED(K).Adversary;
+    TaggedExplicitMAL_BIND_K_CT_MIXED(K).Breakable   compose R(K) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(K).Adversary;
+    TaggedExplicitMAL_BIND_K_CT_MIXED(K).Unbreakable compose R(K) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(K).Adversary;
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(K).Unbreakable against TaggedExplicitMALSEED_BIND_K_CT_MIXED(K).Adversary;
+
+Reduction R(TaggedExplicitKEM K) compose TaggedExplicitMAL_BIND_K_CT_MIXED(K) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(K).Adversary {
+    Bool Challenge(K.EncapsKey ek0, BitString<K.Nrand> r0, BitString<K.Nseed> seed1, K.Ciphertext ct1) {
+        [K.EncapsKey, K.DecapsKey] [ek1, dk1] = K.DeriveKeyPair(seed1);
+        return challenger.Challenge(ek0, r0, dk1, ct1);
+    }
+}

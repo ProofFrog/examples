@@ -1,0 +1,49 @@
+// Generic proof that ExplicitMAL-BIND-K-CT (decapsulation-only mode) implies
+// ExplicitLEAK-BIND-K-CT-SAMEKEY for any explicit-rejection KEM.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../games/KEM/Binding/TaggedExplicitLEAK_BIND_K_CT_SAMEKEY.game';
+import '../../games/KEM/Binding/TaggedExplicitMAL_BIND_K_CT_DECAPS.game';
+
+proof:
+
+let:
+    Int Nseed;
+    Int Nrand;
+    Int Nss;
+    Int Nct;
+    Int Nek;
+    Set SharedSecretSpace;
+    Set CiphertextSpace;
+    Set EncapsKeySpace;
+    Set DecapsKeySpace;
+    TaggedExplicitKEM K = TaggedExplicitKEM(Nseed, Nrand, Nss, Nct, Nek,
+                                SharedSecretSpace, CiphertextSpace, EncapsKeySpace, DecapsKeySpace);
+
+assume:
+    TaggedExplicitMAL_BIND_K_CT_DECAPS(K);
+
+theorem:
+    TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K);
+
+bound:
+    advantage(TaggedExplicitMAL_BIND_K_CT_DECAPS(K) compose R);
+
+games:
+    TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Breakable against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitMAL_BIND_K_CT_DECAPS(K).Breakable   compose R(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitMAL_BIND_K_CT_DECAPS(K).Unbreakable compose R(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Unbreakable against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary;
+
+Reduction R(TaggedExplicitKEM K) compose TaggedExplicitMAL_BIND_K_CT_DECAPS(K) against TaggedExplicitLEAK_BIND_K_CT_SAMEKEY(K).Adversary {
+    K.DecapsKey dk;
+
+    [K.EncapsKey, K.DecapsKey] Initialize() {
+        [K.EncapsKey, K.DecapsKey] [ek, dk] = K.KeyGen();
+        return [ek, dk];
+    }
+
+    Bool Challenge(K.Ciphertext ct0, K.Ciphertext ct1) {
+        return challenger.Challenge(dk, dk, ct0, ct1);
+    }
+}

@@ -11,7 +11,7 @@ The four frameworks (draft Sections 5.3 to 5.6) each combine a post-quantum KEM
 (`KEM_PQ`) with a traditional component, either another KEM (`KEM_T`) or a
 nominal group (`NG`, draft Section 4), via a key-derivation function (`KDF`).
 This directory contains scheme definitions for all four, together with
-87 proofs of correctness, IND-CCA (including explicit-rejection CK), LEAK-BIND-K-{CT,PK} (including explicit-rejection and fallible-group variants across all four frameworks), and
+121 proofs of correctness, IND-CCA (including explicit-rejection CK), LEAK-BIND-K-{CT,PK} and MAL-BIND-K-{CT,PK} (including explicit-rejection and fallible-group variants across all four frameworks), and
 HON-BIND-K-{CT,PK}.
 
 > This README describes what the artifact contains and how to run it.
@@ -173,3 +173,17 @@ all four frameworks (`UG`, `UK`, `CG`, `CK`), this directory adds tagged-option
   `UG`, `UK`, `CG`, and `CK` (expanded and seed-based), 2 seeded traditional
   key-collision event proofs (`TaggedExplicit{CG,CK}_seedbased_TKeyCollisionEvent.proof`),
   and `proofs/Generic/TaggedExplicitMALSEED_implies_LEAK_BIND_K_CT_SAMEKEY.proof`.
+
+## Malicious-key binding (MAL-BIND, CDM24 Fig. 6 g = 0, 1, 2) proofs
+
+Extending the explicit-rejection binding suite beyond `LEAK-BIND`, this
+directory adds generic ProofFrog proofs across all three CDM24 Figure 6 modes
+(encapsulation `g = 0` via Appendix A `EncapsDerand`, decapsulation `g = 1`,
+and mixed `g = 2`) for `UG`, `UK`, `CG`, and `CK`:
+
+- **Games:** `games/KEM/Binding/TaggedExplicit{MAL,MALSEED}_BIND_*.game`,
+  `games/Group/TaggedExplicitSeededNGKeyCR.game`, and
+  `games/KEM/TaggedExplicitSeededKEMKeyCR.game`.
+- **Proofs (34):** 30 framework `MAL-BIND` proofs across `UG` (8), `UK` (8),
+  `CG` (7), and `CK` (7), plus 4 generic implication proofs in
+  `proofs/Generic/TaggedExplicitMAL_implies_*.proof`.

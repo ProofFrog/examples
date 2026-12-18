@@ -1,0 +1,120 @@
+// Proof: TaggedExplicitCG_seedbased satisfies TaggedExplicitMALSEED_BIND_K_CT_MIXED (CDM24 Fig. 6 mode g = 2)
+// in the standard model from TaggedExplicitMALSEED_BIND_K_CT_MIXED(KEM_PQ) and KDFCollisionResistance(H).
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/TaggedExplicitNominalGroup.primitive';
+import '../../primitives/PRG.primitive';
+import '../../primitives/KDF.primitive';
+import '../../primitives/Label.primitive';
+import '../../schemes/CG/TaggedExplicitCG_seedbased.scheme';
+import '../../games/KEM/Binding/TaggedExplicitMALSEED_BIND_K_CT_MIXED.game';
+import '../../games/KDF/KDFCollisionResistance.game';
+
+proof:
+
+let:
+    Int kem_pq_nseed;
+    Int kem_pq_nrand;
+    Int kem_pq_nss;
+    Int kem_pq_nct;
+    Int kem_pq_nek;
+    Int ng_nseed;
+    Int ng_nss;
+    Int ng_nelem;
+    Int kdf_nout;
+    Int nlabel;
+    Set KEMPQCiphertextSpace;
+    Set KEMPQEncapsKeySpace;
+    Set KEMPQDecapsKeySpace;
+    Set NGElementSpace;
+    Set NGScalarSpace;
+    TaggedExplicitKEM KEM_PQ = TaggedExplicitKEM(kem_pq_nseed, kem_pq_nrand, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+                                     BitString<kem_pq_nss>, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
+    TaggedExplicitNominalGroup NG = TaggedExplicitNominalGroup(ng_nseed, ng_nelem, ng_nss, NGElementSpace, NGScalarSpace, BitString<ng_nss>);
+    PRG G = PRG(kem_pq_nseed, ng_nseed);
+    KDF H = KDF(kem_pq_nss + ng_nss + ng_nelem + ng_nelem + nlabel, kdf_nout);
+    Label L = Label(nlabel);
+    TaggedExplicitCG_seedbased hybrid = TaggedExplicitCG_seedbased(KEM_PQ, NG, G, H, L);
+
+assume:
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(KEM_PQ);
+    KDFCollisionResistance(H);
+
+theorem:
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid);
+
+bound:
+      advantage(TaggedExplicitMALSEED_BIND_K_CT_MIXED(KEM_PQ) compose R_PQ)
+    + advantage(KDFCollisionResistance(H) compose R_KDF);
+
+games:
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Breakable against TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Adversary;
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(KEM_PQ).Breakable   compose R_PQ(KEM_PQ, NG, G, H, L, hybrid) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Adversary;
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(KEM_PQ).Unbreakable compose R_PQ(KEM_PQ, NG, G, H, L, hybrid) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Adversary;
+    KDFCollisionResistance(H).Breakable   compose R_KDF(KEM_PQ, NG, G, H, L, hybrid) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Adversary;
+    KDFCollisionResistance(H).Unbreakable compose R_KDF(KEM_PQ, NG, G, H, L, hybrid) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Adversary;
+    TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Unbreakable against TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Adversary;
+
+Reduction R_PQ(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, PRG G, KDF H, Label L, TaggedExplicitCG_seedbased hybrid)
+    compose TaggedExplicitMALSEED_BIND_K_CT_MIXED(KEM_PQ) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Adversary {
+
+    Bool Challenge(hybrid.EncapsKey ek0, BitString<hybrid.Nrand> r0, BitString<hybrid.Nseed> seed1, hybrid.Ciphertext ct1) {
+        BitString<KEM_PQ.Nrand> r_PQ_0 = r0[0 : KEM_PQ.Nrand];
+        [Bool, KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ok_PQ_0, ss_PQ_0, ct_PQ_0] = KEM_PQ.EncapsDerand(ek0[0], r_PQ_0);
+        NG.Scalar sk_E_0 = NG.RandomScalar(r0[KEM_PQ.Nrand : KEM_PQ.Nrand + NG.Nseed]);
+        NG.Element ct_T_0 = NG.ExpGen(sk_E_0);
+        [Bool, NG.Element] [ok_exp_0, pt_0] = NG.Exp(ek0[1], sk_E_0);
+        [Bool, NG.SharedSecret] [ok_ss_0, ss_T_0] = NG.ElementToSharedSecret(pt_0);
+        BitString<H.Nin> kdf_in_0 = KEM_PQ.EncodeSharedSecret(ss_PQ_0) || NG.EncodeSharedSecret(ss_T_0) || NG.Encode(ct_T_0) || NG.Encode(ek0[1]) || L.get();
+
+        BitString<G.lambda + G.stretch> full1 = G.evaluate(seed1);
+        BitString<KEM_PQ.Nseed> seed_PQ_1 = full1[0 : KEM_PQ.Nseed];
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_1, dk_PQ_1] = KEM_PQ.DeriveKeyPair(seed_PQ_1);
+        NG.Scalar dk_T_1 = NG.RandomScalar(full1[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed]);
+        NG.Element ek_T_1 = NG.ExpGen(dk_T_1);
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_1, ss_PQ_1] = KEM_PQ.Decaps(dk_PQ_1, ct1[0]);
+        [Bool, NG.Element] [ok_exp_1, pt_1] = NG.Exp(ct1[1], dk_T_1);
+        [Bool, NG.SharedSecret] [ok_ss_1, ss_T_1] = NG.ElementToSharedSecret(pt_1);
+        BitString<H.Nin> kdf_in_1 = KEM_PQ.EncodeSharedSecret(ss_PQ_1) || NG.EncodeSharedSecret(ss_T_1) || NG.Encode(ct1[1]) || NG.Encode(ek_T_1) || L.get();
+
+        hybrid.Ciphertext ct0 = [ct_PQ_0, ct_T_0];
+        Bool ok0 = ok_PQ_0 && ok_exp_0 && ok_ss_0;
+        Bool ok1 = ok_PQ_1 && ok_exp_1 && ok_ss_1;
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        if (kdf_in_0 == kdf_in_1) {
+            return challenger.Challenge(ek0[0], r_PQ_0, seed_PQ_1, ct1[0]) && ct0 != ct1;
+        }
+        return H.evaluate(kdf_in_0) == H.evaluate(kdf_in_1) && ct0 != ct1;
+    }
+}
+
+Reduction R_KDF(TaggedExplicitKEM KEM_PQ, TaggedExplicitNominalGroup NG, PRG G, KDF H, Label L, TaggedExplicitCG_seedbased hybrid)
+    compose KDFCollisionResistance(H) against TaggedExplicitMALSEED_BIND_K_CT_MIXED(hybrid).Adversary {
+
+    Bool Challenge(hybrid.EncapsKey ek0, BitString<hybrid.Nrand> r0, BitString<hybrid.Nseed> seed1, hybrid.Ciphertext ct1) {
+        [Bool, KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ok_PQ_0, ss_PQ_0, ct_PQ_0] = KEM_PQ.EncapsDerand(ek0[0], r0[0 : KEM_PQ.Nrand]);
+        NG.Scalar sk_E_0 = NG.RandomScalar(r0[KEM_PQ.Nrand : KEM_PQ.Nrand + NG.Nseed]);
+        NG.Element ct_T_0 = NG.ExpGen(sk_E_0);
+        [Bool, NG.Element] [ok_exp_0, pt_0] = NG.Exp(ek0[1], sk_E_0);
+        [Bool, NG.SharedSecret] [ok_ss_0, ss_T_0] = NG.ElementToSharedSecret(pt_0);
+        BitString<H.Nin> kdf_in_0 = KEM_PQ.EncodeSharedSecret(ss_PQ_0) || NG.EncodeSharedSecret(ss_T_0) || NG.Encode(ct_T_0) || NG.Encode(ek0[1]) || L.get();
+
+        BitString<G.lambda + G.stretch> full1 = G.evaluate(seed1);
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_1, dk_PQ_1] = KEM_PQ.DeriveKeyPair(full1[0 : KEM_PQ.Nseed]);
+        NG.Scalar dk_T_1 = NG.RandomScalar(full1[KEM_PQ.Nseed : KEM_PQ.Nseed + NG.Nseed]);
+        NG.Element ek_T_1 = NG.ExpGen(dk_T_1);
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_1, ss_PQ_1] = KEM_PQ.Decaps(dk_PQ_1, ct1[0]);
+        [Bool, NG.Element] [ok_exp_1, pt_1] = NG.Exp(ct1[1], dk_T_1);
+        [Bool, NG.SharedSecret] [ok_ss_1, ss_T_1] = NG.ElementToSharedSecret(pt_1);
+        BitString<H.Nin> kdf_in_1 = KEM_PQ.EncodeSharedSecret(ss_PQ_1) || NG.EncodeSharedSecret(ss_T_1) || NG.Encode(ct1[1]) || NG.Encode(ek_T_1) || L.get();
+
+        hybrid.Ciphertext ct0 = [ct_PQ_0, ct_T_0];
+        Bool ok0 = ok_PQ_0 && ok_exp_0 && ok_ss_0;
+        Bool ok1 = ok_PQ_1 && ok_exp_1 && ok_ss_1;
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        if (kdf_in_0 == kdf_in_1) { return false; }
+        return challenger.Challenge(kdf_in_0, kdf_in_1) && ct0 != ct1;
+    }
+}

@@ -1,0 +1,81 @@
+// Proof: TaggedExplicitUK_seedbased satisfies TaggedExplicitMAL_BIND_K_CT_MIXED (CDM24 Fig. 6 mode g = 2)
+// from KDFCollisionResistance(H) alone.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/PRG.primitive';
+import '../../primitives/KDF.primitive';
+import '../../primitives/Label.primitive';
+import '../../schemes/UK/TaggedExplicitUK_seedbased.scheme';
+import '../../games/KEM/Binding/TaggedExplicitMAL_BIND_K_CT_MIXED.game';
+import '../../games/KDF/KDFCollisionResistance.game';
+
+proof:
+
+let:
+    Int kem_pq_nseed;
+    Int kem_pq_nrand;
+    Int kem_pq_nss;
+    Int kem_pq_nct;
+    Int kem_pq_nek;
+    Int kem_t_nseed;
+    Int kem_t_nrand;
+    Int kem_t_nss;
+    Int kem_t_nct;
+    Int kem_t_nek;
+    Int kdf_nout;
+    Int nlabel;
+    Set KEMPQCiphertextSpace;
+    Set KEMPQEncapsKeySpace;
+    Set KEMPQDecapsKeySpace;
+    Set KEMTSharedSecretSpace;
+    Set KEMTCiphertextSpace;
+    Set KEMTEncapsKeySpace;
+    Set KEMTDecapsKeySpace;
+    TaggedExplicitKEM KEM_PQ = TaggedExplicitKEM(kem_pq_nseed, kem_pq_nrand, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+                                     BitString<kem_pq_nss>, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
+    TaggedExplicitKEM KEM_T = TaggedExplicitKEM(kem_t_nseed, kem_t_nrand, kem_t_nss, kem_t_nct, kem_t_nek,
+                                    KEMTSharedSecretSpace, KEMTCiphertextSpace, KEMTEncapsKeySpace, KEMTDecapsKeySpace);
+    PRG G = PRG(kem_pq_nseed, kem_t_nseed);
+    KDF H = KDF(kem_pq_nss + kem_t_nss + kem_pq_nct + kem_t_nct + kem_pq_nek + kem_t_nek + nlabel, kdf_nout);
+    Label L = Label(nlabel);
+    TaggedExplicitUK_seedbased hybrid = TaggedExplicitUK_seedbased(KEM_PQ, KEM_T, G, H, L);
+
+assume:
+    KDFCollisionResistance(H);
+
+theorem:
+    TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid);
+
+bound:
+    advantage(KDFCollisionResistance(H) compose R);
+
+games:
+    TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Breakable against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary;
+    KDFCollisionResistance(H).Breakable   compose R(KEM_PQ, KEM_T, G, H, L, hybrid) against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary;
+    KDFCollisionResistance(H).Unbreakable compose R(KEM_PQ, KEM_T, G, H, L, hybrid) against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary;
+    TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Unbreakable against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary;
+
+Reduction R(TaggedExplicitKEM KEM_PQ, TaggedExplicitKEM KEM_T, PRG G, KDF H, Label L, TaggedExplicitUK_seedbased hybrid)
+    compose KDFCollisionResistance(H) against TaggedExplicitMAL_BIND_K_CT_MIXED(hybrid).Adversary {
+
+    Bool Challenge(hybrid.EncapsKey ek0, BitString<hybrid.Nrand> r0, hybrid.DecapsKey dk1, hybrid.Ciphertext ct1) {
+        [Bool, KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ok_PQ_0, ss_PQ_0, ct_PQ_0] = KEM_PQ.EncapsDerand(ek0[0], r0[0 : KEM_PQ.Nrand]);
+        [Bool, KEM_T.SharedSecret, KEM_T.Ciphertext] [ok_T_0, ss_T_0, ct_T_0] = KEM_T.EncapsDerand(ek0[1], r0[KEM_PQ.Nrand : KEM_PQ.Nrand + KEM_T.Nrand]);
+        BitString<H.Nin> kdf_in_0 = KEM_PQ.EncodeSharedSecret(ss_PQ_0) || KEM_T.EncodeSharedSecret(ss_T_0) || KEM_PQ.EncodeCiphertext(ct_PQ_0) || KEM_T.EncodeCiphertext(ct_T_0) || KEM_PQ.EncodeEncapsKey(ek0[0]) || KEM_T.EncodeEncapsKey(ek0[1]) || L.get();
+
+        BitString<G.lambda + G.stretch> full1 = G.evaluate(dk1);
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_1, dk_PQ_1] = KEM_PQ.DeriveKeyPair(full1[0 : KEM_PQ.Nseed]);
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_1, dk_T_1] = KEM_T.DeriveKeyPair(full1[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed]);
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_1, ss_PQ_1] = KEM_PQ.Decaps(dk_PQ_1, ct1[0]);
+        [Bool, KEM_T.SharedSecret] [ok_T_1, ss_T_1] = KEM_T.Decaps(dk_T_1, ct1[1]);
+        BitString<H.Nin> kdf_in_1 = KEM_PQ.EncodeSharedSecret(ss_PQ_1) || KEM_T.EncodeSharedSecret(ss_T_1) || KEM_PQ.EncodeCiphertext(ct1[0]) || KEM_T.EncodeCiphertext(ct1[1]) || KEM_PQ.EncodeEncapsKey(ek_PQ_1) || KEM_T.EncodeEncapsKey(ek_T_1) || L.get();
+
+        hybrid.Ciphertext ct0 = [ct_PQ_0, ct_T_0];
+        Bool ok0 = ok_PQ_0 && ok_T_0;
+        Bool ok1 = ok_PQ_1 && ok_T_1;
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        if (ct0 == ct1) { return false; }
+        return challenger.Challenge(kdf_in_0, kdf_in_1);
+    }
+}

@@ -1,0 +1,33 @@
+// Collision resistance of the seeded traditional key-derivation map
+// f_T(s) = NG.ExpGen(NG.RandomScalar(G.evaluate(s)[offset : offset + NG.Nseed])).
+//
+// Instantiating this assumption requires modeling G as a random oracle in the
+// ROM or QROM together with negligible public-key collision probability for NG;
+// standard-model PRG security alone does not imply collision resistance when
+// the adversary chooses both seeds. With G modeled as a random oracle making
+// q_G queries, the advantage is bounded by q_G*(q_G - 1)/2 * gamma_T in the
+// classical ROM (where gamma_T is the honest public-key collision probability
+// of NG), and O(q_G^3 * p_max) in the QROM when derived public keys are
+// uniform or bounded-multiplicity with max point probability p_max (without
+// relying on discrete-log or IND-CCA hardness of NG).
+
+import '../../primitives/TaggedExplicitNominalGroup.primitive';
+import '../../primitives/PRG.primitive';
+
+Game Breakable(TaggedExplicitNominalGroup NG, PRG G, Int offset) {
+    Bool Challenge(BitString<G.lambda> seed0, BitString<G.lambda> seed1) {
+        BitString<G.lambda + G.stretch> full0 = G.evaluate(seed0);
+        BitString<G.lambda + G.stretch> full1 = G.evaluate(seed1);
+        NG.Element ek0 = NG.ExpGen(NG.RandomScalar(full0[offset : offset + NG.Nseed]));
+        NG.Element ek1 = NG.ExpGen(NG.RandomScalar(full1[offset : offset + NG.Nseed]));
+        return ek0 == ek1 && seed0 != seed1;
+    }
+}
+
+Game Unbreakable(TaggedExplicitNominalGroup NG, PRG G, Int offset) {
+    Bool Challenge(BitString<G.lambda> seed0, BitString<G.lambda> seed1) {
+        return false;
+    }
+}
+
+export as TaggedExplicitSeededNGKeyCR;

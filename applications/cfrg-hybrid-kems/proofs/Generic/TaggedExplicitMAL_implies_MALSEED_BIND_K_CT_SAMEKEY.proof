@@ -1,0 +1,44 @@
+// Generic proof that ExplicitMAL-BIND-K-CT (decapsulation-only mode) implies
+// ExplicitMALSEED-BIND-K-CT-SAMEKEY for any explicit-rejection KEM.
+// Mirrors PR #58 under explicit rejection.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../games/KEM/Binding/TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY.game';
+import '../../games/KEM/Binding/TaggedExplicitMAL_BIND_K_CT_DECAPS.game';
+
+proof:
+
+let:
+    Int Nseed;
+    Int Nrand;
+    Int Nss;
+    Int Nct;
+    Int Nek;
+    Set SharedSecretSpace;
+    Set CiphertextSpace;
+    Set EncapsKeySpace;
+    Set DecapsKeySpace;
+    TaggedExplicitKEM K = TaggedExplicitKEM(Nseed, Nrand, Nss, Nct, Nek,
+                                SharedSecretSpace, CiphertextSpace, EncapsKeySpace, DecapsKeySpace);
+
+assume:
+    TaggedExplicitMAL_BIND_K_CT_DECAPS(K);
+
+theorem:
+    TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K);
+
+bound:
+    advantage(TaggedExplicitMAL_BIND_K_CT_DECAPS(K) compose R);
+
+games:
+    TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Breakable against TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitMAL_BIND_K_CT_DECAPS(K).Breakable   compose R(K) against TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitMAL_BIND_K_CT_DECAPS(K).Unbreakable compose R(K) against TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Adversary;
+    TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Unbreakable against TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Adversary;
+
+Reduction R(TaggedExplicitKEM K) compose TaggedExplicitMAL_BIND_K_CT_DECAPS(K) against TaggedExplicitMALSEED_BIND_K_CT_SAMEKEY(K).Adversary {
+    Bool Challenge(BitString<K.Nseed> seed, K.Ciphertext ct0, K.Ciphertext ct1) {
+        [K.EncapsKey, K.DecapsKey] [ek, dk] = K.DeriveKeyPair(seed);
+        return challenger.Challenge(dk, dk, ct0, ct1);
+    }
+}
