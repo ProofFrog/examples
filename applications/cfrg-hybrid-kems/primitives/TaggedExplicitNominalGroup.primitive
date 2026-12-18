@@ -1,0 +1,28 @@
+// Explicit-rejection Nominal Group primitive matching draft-irtf-cfrg-hybrid-kems
+// Sections 4.2 and Error Handling.
+//
+// Uses tagged-option returns [Bool, T] to model both explicit-failure modes:
+//   - Invalid group-element decodings (e.g., P-256 / P-384):
+//     Exp(ct_T, dk_T) returns [Bool, Element] (ok_exp == false on decode failure).
+//   - Non-contributory shared-secret rejection (e.g., X25519 all-zero output):
+//     ElementToSharedSecret(P) returns [Bool, SharedSecret] (ok_ss == false on
+//     forbidden output).
+// ExpGen models exponentiation of the fixed valid generator g (which never fails
+// decoding). ElementToSharedSecret and EncodeSharedSecret are total deterministic
+// functions (with !ok masking in callers); EncodeSharedSecret provides a primitive
+// method returning BitString<Nss> for ProofFrog's concat-equality decomposer.
+Primitive TaggedExplicitNominalGroup(Int Nseed, Int Nelem, Int Nss, Set ElementSpace, Set ScalarSpace, Set SharedSecretSpace) {
+    Int Nseed = Nseed;
+    Int Nelem = Nelem;
+    Int Nss = Nss;
+    Set Element = ElementSpace;
+    Set Scalar = ScalarSpace;
+    Set SharedSecret = SharedSecretSpace;
+
+    deterministic Element ExpGen(Scalar exp);
+    deterministic [Bool, Element] Exp(Element base, Scalar exp);
+    deterministic Scalar RandomScalar(BitString<Nseed> seed);
+    deterministic injective BitString<Nelem> Encode(Element elem);
+    deterministic [Bool, SharedSecret] ElementToSharedSecret(Element elem);
+    deterministic injective BitString<Nss> EncodeSharedSecret(SharedSecret ss);
+}

@@ -11,7 +11,7 @@ The four frameworks (draft Sections 5.3 to 5.6) each combine a post-quantum KEM
 (`KEM_PQ`) with a traditional component, either another KEM (`KEM_T`) or a
 nominal group (`NG`, draft Section 4), via a key-derivation function (`KDF`).
 This directory contains scheme definitions for all four, together with
-60 proofs of correctness, IND-CCA (including explicit-rejection CK), LEAK-BIND-K-{CT,PK}, and
+87 proofs of correctness, IND-CCA (including explicit-rejection CK), LEAK-BIND-K-{CT,PK} (including explicit-rejection and fallible-group variants across all four frameworks), and
 HON-BIND-K-{CT,PK}.
 
 > This README describes what the artifact contains and how to run it.
@@ -130,7 +130,7 @@ EasyCrypt expert, are in
 
 - Concrete instantiations (ML-KEM, X25519, P-256, and so on). All proofs are
   generic over the component KEM and nominal group.
-- Explicitly rejecting KEMs outside CK IND-CCA (explicit-rejection CK IND-CCA is proved in `proofs/CK/ExplicitCK_*.proof`).
+- Explicitly rejecting KEMs for UG, UK, and CG IND-CCA (explicit-rejection CK IND-CCA is in `proofs/CK/ExplicitCK_*.proof`; explicit-rejection and fallible-group LEAK-BIND across all four frameworks is in `proofs/{UG,UK,CG,CK}/TaggedExplicit*_LEAK_BIND_*.proof`).
 - Quantum-attacker reasoning; ROM results do not lift to the QROM.
 
 See [Section 5 of the report](REPORT-CFRG-20260722.md#5-scope-and-caveats) for the
@@ -151,3 +151,25 @@ functions), this directory provides native-option (`SharedSecret?`) IND-CCA proo
 - **Proofs (3):** `proofs/CK/ExplicitCK_expanded_INDCCA_{PQ,T}.proof` and the modular
   hidden-seed bridge `proofs/CK/ExplicitCK_seedbased_from_expanded_INDCCA.proof`
   (via `PRGSec` and `ExplicitKEM_KeyGenEquiv`, covering both branches).
+
+## Explicit-rejection and fallible-group LEAK-BIND proofs
+
+To cover the explicitly rejecting component and fallible nominal-group model of
+`draft-irtf-cfrg-hybrid-kems` Section Error Handling and Section 6.4.2 across
+all four frameworks (`UG`, `UK`, `CG`, `CK`), this directory adds tagged-option
+(`[Bool, T]`) standard-model `LEAK-BIND` proofs:
+
+- **Primitives & schemes:** `primitives/TaggedExplicitKEM.primitive` (including
+  Appendix A `EncapsDerand`), `primitives/TaggedExplicitNominalGroup.primitive`,
+  and `schemes/{UG,UK,CG,CK}/TaggedExplicit{UG,UK,CG,CK}_{expanded,seedbased}.scheme`.
+  These use a temporary `TaggedExplicit*` prefix so they coexist cleanly with
+  the native `SharedSecret?` `ExplicitKEM` / `ExplicitCK_*` files until an
+  engine fix allows unifying binding proofs onto `SharedSecret?`.
+- **Games:** `games/KEM/Binding/TaggedExplicit{LEAK,MALSEED}_BIND_*.game`,
+  `games/KEM/TaggedExplicitKEM{KeyGenEquiv,KeyCollision}.game`,
+  `games/Group/TaggedExplicitNGKeyCollision.game`, and
+  `games/Seeded/TaggedExplicit{CG,CK}SeededTKeyCollision.game`.
+- **Proofs (27):** 24 `LEAK-BIND-K-{PK,CT_DIFFKEY,CT_SAMEKEY}` proofs across
+  `UG`, `UK`, `CG`, and `CK` (expanded and seed-based), 2 seeded traditional
+  key-collision event proofs (`TaggedExplicit{CG,CK}_seedbased_TKeyCollisionEvent.proof`),
+  and `proofs/Generic/TaggedExplicitMALSEED_implies_LEAK_BIND_K_CT_SAMEKEY.proof`.

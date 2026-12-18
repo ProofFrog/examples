@@ -1,0 +1,39 @@
+// Explicit-rejection Key Encapsulation Mechanism (KEM) primitive
+// (tagged-option form for standard-model and CDM24 binding proofs).
+//
+// Extends draft-irtf-cfrg-hybrid-kems Section 4.1 and Appendix A (EncapsDerand)
+// so that EncapsDerand / Encaps return [Bool, SharedSecret, Ciphertext] and
+// Decaps returns [Bool, SharedSecret]:
+//   - [true, ...]   models success
+//   - [false, ...]  models explicit rejection / raised error (bot) per Section
+//                   Error Handling; every binding game masks the payload
+//                   whenever ok == false (returning false).
+//
+// Equivalence caveat: ProofFrog does not eliminate nested option-local
+// assignments across KDFCollisionResistance hops under native SharedSecret?.
+// Tagged [Bool, T] evaluates ElementToSharedSecret, Encode*, and H.evaluate
+// eagerly on dummy values when !ok and discards the output via !ok guards.
+// This is observationally equivalent to short-circuiting SharedSecret? (None)
+// whenever H is a stateless deterministic function (standard model) and
+// ElementToSharedSecret / Encode* are total (it is not equivalent if composed
+// with a stateful or random-oracle H).
+Primitive TaggedExplicitKEM(Int Nseed, Int Nrand, Int Nss, Int Nct, Int Nek, Set SharedSecretSpace, Set CiphertextSpace, Set EncapsKeySpace, Set DecapsKeySpace) {
+    Int Nseed = Nseed;
+    Int Nrand = Nrand;
+    Int Nss = Nss;
+    Int Nct = Nct;
+    Int Nek = Nek;
+    Set SharedSecret = SharedSecretSpace;
+    Set Ciphertext = CiphertextSpace;
+    Set EncapsKey = EncapsKeySpace;
+    Set DecapsKey = DecapsKeySpace;
+
+    [EncapsKey, DecapsKey] KeyGen();
+    deterministic [EncapsKey, DecapsKey] DeriveKeyPair(BitString<Nseed> seed);
+    deterministic [Bool, SharedSecret, Ciphertext] EncapsDerand(EncapsKey ek, BitString<Nrand> rand);
+    [Bool, SharedSecret, Ciphertext] Encaps(EncapsKey ek);
+    deterministic [Bool, SharedSecret] Decaps(DecapsKey dk, Ciphertext ct);
+    deterministic injective BitString<Nss> EncodeSharedSecret(SharedSecret ss);
+    deterministic injective BitString<Nct> EncodeCiphertext(Ciphertext ct);
+    deterministic injective BitString<Nek> EncodeEncapsKey(EncapsKey ek);
+}

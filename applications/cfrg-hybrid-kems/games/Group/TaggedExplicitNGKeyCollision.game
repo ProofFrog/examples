@@ -1,0 +1,45 @@
+// Key-collision probability of an explicit-rejection nominal group's honest key
+// generation (matching ProofFrog/examples Group/NGKeyCollision.game).
+//
+// Two independent honest key generations (draft section 4.2:
+// dk_T = RandomScalar(random(Nseed)), ek_T = ExpGen(dk_T)) produce the same
+// public element with probability gamma_T = Pr[ek_T_0 == ek_T_1].
+//
+// Real:  Collided answers whether the two honestly generated public elements coincide.
+// Ideal: Collided always answers false.
+
+import '../../primitives/TaggedExplicitNominalGroup.primitive';
+
+Game Real(TaggedExplicitNominalGroup NG) {
+    Bool collided;
+
+    Void Initialize() {
+        BitString<NG.Nseed> seed_0 <- BitString<NG.Nseed>;
+        BitString<NG.Nseed> seed_1 <- BitString<NG.Nseed>;
+        NG.Element ek_T_0 = NG.ExpGen(NG.RandomScalar(seed_0));
+        NG.Element ek_T_1 = NG.ExpGen(NG.RandomScalar(seed_1));
+        collided = ek_T_0 == ek_T_1;
+    }
+
+    Bool Collided() {
+        return collided;
+    }
+}
+
+Game Ideal(TaggedExplicitNominalGroup NG) {
+    Bool collided;
+
+    Void Initialize() {
+        BitString<NG.Nseed> seed_0 <- BitString<NG.Nseed>;
+        BitString<NG.Nseed> seed_1 <- BitString<NG.Nseed>;
+        NG.Element ek_T_0 = NG.ExpGen(NG.RandomScalar(seed_0));
+        NG.Element ek_T_1 = NG.ExpGen(NG.RandomScalar(seed_1));
+        collided = ek_T_0 == ek_T_1;
+    }
+
+    Bool Collided() {
+        return false;
+    }
+}
+
+export as TaggedExplicitNGKeyCollision;

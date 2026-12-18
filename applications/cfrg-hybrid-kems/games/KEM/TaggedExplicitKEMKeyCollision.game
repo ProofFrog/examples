@@ -1,0 +1,40 @@
+// Key-collision probability of an explicit-rejection KEM's honest key generation
+// (matching ProofFrog/examples KEM/KEMKeyCollision.game).
+//
+// Two independent runs of K.KeyGen() produce the same encapsulation key with
+// probability gamma_T = Pr[ek0 == ek1].
+//
+// Real:  Collided answers whether the two honestly generated encapsulation keys coincide.
+// Ideal: Collided always answers false.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+
+Game Real(TaggedExplicitKEM K) {
+    Bool collided;
+
+    Void Initialize() {
+        [K.EncapsKey, K.DecapsKey] [ek0, dk0] = K.KeyGen();
+        [K.EncapsKey, K.DecapsKey] [ek1, dk1] = K.KeyGen();
+        collided = ek0 == ek1;
+    }
+
+    Bool Collided() {
+        return collided;
+    }
+}
+
+Game Ideal(TaggedExplicitKEM K) {
+    Bool collided;
+
+    Void Initialize() {
+        [K.EncapsKey, K.DecapsKey] [ek0, dk0] = K.KeyGen();
+        [K.EncapsKey, K.DecapsKey] [ek1, dk1] = K.KeyGen();
+        collided = ek0 == ek1;
+    }
+
+    Bool Collided() {
+        return false;
+    }
+}
+
+export as TaggedExplicitKEMKeyCollision;

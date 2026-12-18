@@ -1,0 +1,25 @@
+// KeyGen equivalence game for an explicit-rejection KEM
+// (matching ProofFrog/examples KEM/KeyGenEquiv.game).
+//
+// Captures the assumption that K.KeyGen() is indistinguishable from sampling a
+// uniform seed and calling K.DeriveKeyPair(seed).
+//
+// FromDeriveKeyPair: sample uniform seed, call DeriveKeyPair(seed).
+// FromKeyGen:        call KeyGen() directly.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+
+Game FromDeriveKeyPair(TaggedExplicitKEM K) {
+    [K.EncapsKey, K.DecapsKey] Generate() {
+        BitString<K.Nseed> seed <- BitString<K.Nseed>;
+        return K.DeriveKeyPair(seed);
+    }
+}
+
+Game FromKeyGen(TaggedExplicitKEM K) {
+    [K.EncapsKey, K.DecapsKey] Generate() {
+        return K.KeyGen();
+    }
+}
+
+export as TaggedExplicitKEMKeyGenEquiv;

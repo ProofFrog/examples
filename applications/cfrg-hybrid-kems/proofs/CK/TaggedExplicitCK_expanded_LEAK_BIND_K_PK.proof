@@ -1,0 +1,145 @@
+// Proof: TaggedExplicitCK_expanded satisfies TaggedExplicitLEAK_BIND_K_PK (with explicit rejection)
+// from TaggedExplicitLEAK_BIND_K_PK(KEM_PQ) + KDFCollisionResistance.
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/PRG.primitive';
+import '../../primitives/KDF.primitive';
+import '../../primitives/Label.primitive';
+import '../../schemes/CK/TaggedExplicitCK_expanded.scheme';
+import '../../games/KEM/Binding/TaggedExplicitLEAK_BIND_K_PK.game';
+import '../../games/KDF/KDFCollisionResistance.game';
+
+proof:
+
+let:
+    Int kem_pq_nseed;
+    Int kem_pq_nrand;
+    Int kem_pq_nss;
+    Int kem_pq_nct;
+    Int kem_pq_nek;
+    Int kem_t_nseed;
+    Int kem_t_nrand;
+    Int kem_t_nss;
+    Int kem_t_nct;
+    Int kem_t_nek;
+    Int kdf_nout;
+    Int nlabel;
+    Set KEMPQCiphertextSpace;
+    Set KEMPQEncapsKeySpace;
+    Set KEMPQDecapsKeySpace;
+    Set KEMTSharedSecretSpace;
+    Set KEMTCiphertextSpace;
+    Set KEMTEncapsKeySpace;
+    Set KEMTDecapsKeySpace;
+    TaggedExplicitKEM KEM_PQ = TaggedExplicitKEM(kem_pq_nseed, kem_pq_nrand, kem_pq_nss, kem_pq_nct, kem_pq_nek,
+                                     BitString<kem_pq_nss>, KEMPQCiphertextSpace, KEMPQEncapsKeySpace, KEMPQDecapsKeySpace);
+    TaggedExplicitKEM KEM_T = TaggedExplicitKEM(kem_t_nseed, kem_t_nrand, kem_t_nss, kem_t_nct, kem_t_nek,
+                                    KEMTSharedSecretSpace, KEMTCiphertextSpace, KEMTEncapsKeySpace, KEMTDecapsKeySpace);
+    PRG G = PRG(kem_pq_nseed, kem_t_nseed);
+    KDF H = KDF(kem_pq_nss + kem_t_nss + kem_t_nct + kem_t_nek + nlabel, kdf_nout);
+    Label L = Label(nlabel);
+    TaggedExplicitCK_expanded hybrid = TaggedExplicitCK_expanded(KEM_PQ, KEM_T, G, H, L);
+
+assume:
+    KDFCollisionResistance(H);
+    TaggedExplicitLEAK_BIND_K_PK(KEM_PQ);
+
+theorem:
+    TaggedExplicitLEAK_BIND_K_PK(hybrid);
+
+bound:
+      advantage(TaggedExplicitLEAK_BIND_K_PK(KEM_PQ) compose R_PQ)
+    + advantage(KDFCollisionResistance(H) compose R_KDF);
+
+games:
+    TaggedExplicitLEAK_BIND_K_PK(hybrid).Breakable against TaggedExplicitLEAK_BIND_K_PK(hybrid).Adversary;
+    TaggedExplicitLEAK_BIND_K_PK(KEM_PQ).Breakable compose R_PQ(KEM_PQ, KEM_T, G, H, L, hybrid) against TaggedExplicitLEAK_BIND_K_PK(hybrid).Adversary;
+    TaggedExplicitLEAK_BIND_K_PK(KEM_PQ).Unbreakable compose R_PQ(KEM_PQ, KEM_T, G, H, L, hybrid) against TaggedExplicitLEAK_BIND_K_PK(hybrid).Adversary;
+    KDFCollisionResistance(H).Breakable compose R_KDF(KEM_PQ, KEM_T, G, H, L, hybrid) against TaggedExplicitLEAK_BIND_K_PK(hybrid).Adversary;
+    KDFCollisionResistance(H).Unbreakable compose R_KDF(KEM_PQ, KEM_T, G, H, L, hybrid) against TaggedExplicitLEAK_BIND_K_PK(hybrid).Adversary;
+    TaggedExplicitLEAK_BIND_K_PK(hybrid).Unbreakable against TaggedExplicitLEAK_BIND_K_PK(hybrid).Adversary;
+
+// R_PQ: explicit-rejection reduction composing TaggedExplicitLEAK_BIND_K_PK.
+Reduction R_PQ(TaggedExplicitKEM KEM_PQ, TaggedExplicitKEM KEM_T, PRG G, KDF H, Label L, TaggedExplicitCK_expanded hybrid)
+    compose TaggedExplicitLEAK_BIND_K_PK(KEM_PQ) against TaggedExplicitLEAK_BIND_K_PK(hybrid).Adversary {
+
+    KEM_PQ.EncapsKey ek_PQ_0;
+    KEM_PQ.DecapsKey dk_PQ_0;
+    KEM_PQ.EncapsKey ek_PQ_1;
+    KEM_PQ.DecapsKey dk_PQ_1;
+    KEM_T.DecapsKey dk_T_0;
+    KEM_T.EncapsKey ek_T_0;
+    KEM_T.DecapsKey dk_T_1;
+    KEM_T.EncapsKey ek_T_1;
+
+    [hybrid.EncapsKey, hybrid.DecapsKey, hybrid.EncapsKey, hybrid.DecapsKey] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey, KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_0, dk_PQ_0, ek_PQ_1, dk_PQ_1] = challenger.Initialize();
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_0, dk_T_0] = KEM_T.KeyGen();
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_1, dk_T_1] = KEM_T.KeyGen();
+        return [[ek_PQ_0, ek_T_0], [dk_PQ_0, dk_T_0, ek_T_0], [ek_PQ_1, ek_T_1], [dk_PQ_1, dk_T_1, ek_T_1]];
+    }
+
+    Bool Challenge(hybrid.Ciphertext ct0, hybrid.Ciphertext ct1) {
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_0, ss_PQ_0] = KEM_PQ.Decaps(dk_PQ_0, ct0[0]);
+        [Bool, KEM_T.SharedSecret] [ok_T_0, ss_T_0] = KEM_T.Decaps(dk_T_0, ct0[1]);
+        BitString<H.Nin> kdf_in_0 = KEM_PQ.EncodeSharedSecret(ss_PQ_0) || KEM_T.EncodeSharedSecret(ss_T_0) || KEM_T.EncodeCiphertext(ct0[1]) || KEM_T.EncodeEncapsKey(ek_T_0) || L.get();
+
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_1, ss_PQ_1] = KEM_PQ.Decaps(dk_PQ_1, ct1[0]);
+        [Bool, KEM_T.SharedSecret] [ok_T_1, ss_T_1] = KEM_T.Decaps(dk_T_1, ct1[1]);
+        BitString<H.Nin> kdf_in_1 = KEM_PQ.EncodeSharedSecret(ss_PQ_1) || KEM_T.EncodeSharedSecret(ss_T_1) || KEM_T.EncodeCiphertext(ct1[1]) || KEM_T.EncodeEncapsKey(ek_T_1) || L.get();
+
+        hybrid.EncapsKey ek0 = [ek_PQ_0, ek_T_0];
+        hybrid.EncapsKey ek1 = [ek_PQ_1, ek_T_1];
+        Bool ok0 = ok_PQ_0 && ok_T_0;
+        Bool ok1 = ok_PQ_1 && ok_T_1;
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        if (kdf_in_0 == kdf_in_1) {
+            Bool pq_col = challenger.Challenge(ct0[0], ct1[0]);
+            return pq_col && ek0 != ek1;
+        }
+        return H.evaluate(kdf_in_0) == H.evaluate(kdf_in_1) && ek0 != ek1;
+    }
+}
+
+// R_KDF: explicit-rejection reduction composing KDFCollisionResistance.
+Reduction R_KDF(TaggedExplicitKEM KEM_PQ, TaggedExplicitKEM KEM_T, PRG G, KDF H, Label L, TaggedExplicitCK_expanded hybrid)
+    compose KDFCollisionResistance(H) against TaggedExplicitLEAK_BIND_K_PK(hybrid).Adversary {
+
+    KEM_PQ.EncapsKey ek_PQ_0;
+    KEM_PQ.DecapsKey dk_PQ_0;
+    KEM_PQ.EncapsKey ek_PQ_1;
+    KEM_PQ.DecapsKey dk_PQ_1;
+    KEM_T.DecapsKey dk_T_0;
+    KEM_T.EncapsKey ek_T_0;
+    KEM_T.DecapsKey dk_T_1;
+    KEM_T.EncapsKey ek_T_1;
+
+    [hybrid.EncapsKey, hybrid.DecapsKey, hybrid.EncapsKey, hybrid.DecapsKey] Initialize() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_0, dk_PQ_0] = KEM_PQ.KeyGen();
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_0, dk_T_0] = KEM_T.KeyGen();
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ_1, dk_PQ_1] = KEM_PQ.KeyGen();
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T_1, dk_T_1] = KEM_T.KeyGen();
+        return [[ek_PQ_0, ek_T_0], [dk_PQ_0, dk_T_0, ek_T_0], [ek_PQ_1, ek_T_1], [dk_PQ_1, dk_T_1, ek_T_1]];
+    }
+
+    Bool Challenge(hybrid.Ciphertext ct0, hybrid.Ciphertext ct1) {
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_0, ss_PQ_0] = KEM_PQ.Decaps(dk_PQ_0, ct0[0]);
+        [Bool, KEM_T.SharedSecret] [ok_T_0, ss_T_0] = KEM_T.Decaps(dk_T_0, ct0[1]);
+        BitString<H.Nin> kdf_in_0 = KEM_PQ.EncodeSharedSecret(ss_PQ_0) || KEM_T.EncodeSharedSecret(ss_T_0) || KEM_T.EncodeCiphertext(ct0[1]) || KEM_T.EncodeEncapsKey(ek_T_0) || L.get();
+
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ_1, ss_PQ_1] = KEM_PQ.Decaps(dk_PQ_1, ct1[0]);
+        [Bool, KEM_T.SharedSecret] [ok_T_1, ss_T_1] = KEM_T.Decaps(dk_T_1, ct1[1]);
+        BitString<H.Nin> kdf_in_1 = KEM_PQ.EncodeSharedSecret(ss_PQ_1) || KEM_T.EncodeSharedSecret(ss_T_1) || KEM_T.EncodeCiphertext(ct1[1]) || KEM_T.EncodeEncapsKey(ek_T_1) || L.get();
+
+        hybrid.EncapsKey ek0 = [ek_PQ_0, ek_T_0];
+        hybrid.EncapsKey ek1 = [ek_PQ_1, ek_T_1];
+        Bool ok0 = ok_PQ_0 && ok_T_0;
+        Bool ok1 = ok_PQ_1 && ok_T_1;
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        if (kdf_in_0 == kdf_in_1) { return false; }
+        Bool win = challenger.Challenge(kdf_in_0, kdf_in_1);
+        return win && ek0 != ek1;
+    }
+}

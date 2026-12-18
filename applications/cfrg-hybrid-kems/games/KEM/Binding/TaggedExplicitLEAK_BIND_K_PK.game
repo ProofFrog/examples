@@ -1,0 +1,42 @@
+// Explicit-rejection LEAK-BIND-K-PK (CDM23 Fig. 5 with non-rejection guard ok0 && ok1).
+import '../../../primitives/TaggedExplicitKEM.primitive';
+
+Game Breakable(TaggedExplicitKEM K) {
+    K.EncapsKey ek0;
+    K.EncapsKey ek1;
+    K.DecapsKey dk0;
+    K.DecapsKey dk1;
+
+    [K.EncapsKey, K.DecapsKey, K.EncapsKey, K.DecapsKey] Initialize() {
+        [K.EncapsKey, K.DecapsKey] [ek0, dk0] = K.KeyGen();
+        [K.EncapsKey, K.DecapsKey] [ek1, dk1] = K.KeyGen();
+        return [ek0, dk0, ek1, dk1];
+    }
+
+    Bool Challenge(K.Ciphertext ct0, K.Ciphertext ct1) {
+        [Bool, K.SharedSecret] [ok0, ss0] = K.Decaps(dk0, ct0);
+        [Bool, K.SharedSecret] [ok1, ss1] = K.Decaps(dk1, ct1);
+        if (!ok0) { return false; }
+        if (!ok1) { return false; }
+        return ss0 == ss1 && ek0 != ek1;
+    }
+}
+
+Game Unbreakable(TaggedExplicitKEM K) {
+    K.EncapsKey ek0;
+    K.EncapsKey ek1;
+    K.DecapsKey dk0;
+    K.DecapsKey dk1;
+
+    [K.EncapsKey, K.DecapsKey, K.EncapsKey, K.DecapsKey] Initialize() {
+        [K.EncapsKey, K.DecapsKey] [ek0, dk0] = K.KeyGen();
+        [K.EncapsKey, K.DecapsKey] [ek1, dk1] = K.KeyGen();
+        return [ek0, dk0, ek1, dk1];
+    }
+
+    Bool Challenge(K.Ciphertext ct0, K.Ciphertext ct1) {
+        return false;
+    }
+}
+
+export as TaggedExplicitLEAK_BIND_K_PK;

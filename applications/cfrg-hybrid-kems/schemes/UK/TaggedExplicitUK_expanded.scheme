@@ -1,0 +1,78 @@
+// Explicit-rejection UK_expanded (Universal Combiner + Traditional KEM, expanded format).
+// DecapsKey matches upstream UK_expanded.scheme tuple order: [dk_PQ, dk_T, ek_PQ, ek_T].
+
+import '../../primitives/TaggedExplicitKEM.primitive';
+import '../../primitives/PRG.primitive';
+import '../../primitives/KDF.primitive';
+import '../../primitives/Label.primitive';
+
+Scheme TaggedExplicitUK_expanded(TaggedExplicitKEM KEM_PQ, TaggedExplicitKEM KEM_T, PRG G, KDF H, Label L) extends TaggedExplicitKEM {
+    requires G.lambda + G.stretch == KEM_PQ.Nseed + KEM_T.Nseed;
+    requires H.Nin == KEM_PQ.Nss + KEM_T.Nss + KEM_PQ.Nct + KEM_T.Nct + KEM_PQ.Nek + KEM_T.Nek + L.Nlabel;
+
+    Int Nseed = G.lambda;
+    Int Nrand = KEM_PQ.Nrand + KEM_T.Nrand;
+    Int Nss = H.Nout;
+    Int Nct = KEM_PQ.Nct + KEM_T.Nct;
+    Int Nek = KEM_PQ.Nek + KEM_T.Nek;
+    Set SharedSecret = BitString<H.Nout>;
+    Set EncapsKey = [KEM_PQ.EncapsKey, KEM_T.EncapsKey];
+    Set Ciphertext = [KEM_PQ.Ciphertext, KEM_T.Ciphertext];
+    Set DecapsKey = [KEM_PQ.DecapsKey, KEM_T.DecapsKey, KEM_PQ.EncapsKey, KEM_T.EncapsKey];
+
+    deterministic [EncapsKey, DecapsKey] DeriveKeyPair(BitString<Nseed> seed) {
+        BitString<G.lambda + G.stretch> seed_full = G.evaluate(seed);
+        BitString<KEM_PQ.Nseed> seed_PQ = seed_full[0 : KEM_PQ.Nseed];
+        BitString<KEM_T.Nseed> seed_T = seed_full[KEM_PQ.Nseed : KEM_PQ.Nseed + KEM_T.Nseed];
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.DeriveKeyPair(seed_PQ);
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T, dk_T] = KEM_T.DeriveKeyPair(seed_T);
+        return [[ek_PQ, ek_T], [dk_PQ, dk_T, ek_PQ, ek_T]];
+    }
+
+    [EncapsKey, DecapsKey] KeyGen() {
+        [KEM_PQ.EncapsKey, KEM_PQ.DecapsKey] [ek_PQ, dk_PQ] = KEM_PQ.KeyGen();
+        [KEM_T.EncapsKey, KEM_T.DecapsKey] [ek_T, dk_T] = KEM_T.KeyGen();
+        return [[ek_PQ, ek_T], [dk_PQ, dk_T, ek_PQ, ek_T]];
+    }
+
+    deterministic [Bool, SharedSecret, Ciphertext] EncapsDerand(EncapsKey ek, BitString<Nrand> rand) {
+        KEM_PQ.EncapsKey ek_PQ = ek[0];
+        KEM_T.EncapsKey ek_T = ek[1];
+        BitString<KEM_PQ.Nrand> r_PQ = rand[0 : KEM_PQ.Nrand];
+        BitString<KEM_T.Nrand> r_T = rand[KEM_PQ.Nrand : KEM_PQ.Nrand + KEM_T.Nrand];
+        [Bool, KEM_PQ.SharedSecret, KEM_PQ.Ciphertext] [ok_PQ, ss_PQ, ct_PQ] = KEM_PQ.EncapsDerand(ek_PQ, r_PQ);
+        [Bool, KEM_T.SharedSecret, KEM_T.Ciphertext] [ok_T, ss_T, ct_T] = KEM_T.EncapsDerand(ek_T, r_T);
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_PQ.EncodeCiphertext(ct_PQ) || KEM_T.EncodeCiphertext(ct_T) || KEM_PQ.EncodeEncapsKey(ek_PQ) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        return [ok_PQ && ok_T, H.evaluate(kdf_in), [ct_PQ, ct_T]];
+    }
+
+    [Bool, SharedSecret, Ciphertext] Encaps(EncapsKey ek) {
+        BitString<Nrand> rand <- BitString<Nrand>;
+        return this.EncapsDerand(ek, rand);
+    }
+
+    deterministic [Bool, SharedSecret] Decaps(DecapsKey dk, Ciphertext ct) {
+        KEM_PQ.DecapsKey dk_PQ = dk[0];
+        KEM_T.DecapsKey dk_T = dk[1];
+        KEM_PQ.EncapsKey ek_PQ = dk[2];
+        KEM_T.EncapsKey ek_T = dk[3];
+        KEM_PQ.Ciphertext ct_PQ = ct[0];
+        KEM_T.Ciphertext ct_T = ct[1];
+        [Bool, KEM_PQ.SharedSecret] [ok_PQ, ss_PQ] = KEM_PQ.Decaps(dk_PQ, ct_PQ);
+        [Bool, KEM_T.SharedSecret] [ok_T, ss_T] = KEM_T.Decaps(dk_T, ct_T);
+        BitString<H.Nin> kdf_in = KEM_PQ.EncodeSharedSecret(ss_PQ) || KEM_T.EncodeSharedSecret(ss_T) || KEM_PQ.EncodeCiphertext(ct_PQ) || KEM_T.EncodeCiphertext(ct_T) || KEM_PQ.EncodeEncapsKey(ek_PQ) || KEM_T.EncodeEncapsKey(ek_T) || L.get();
+        return [ok_PQ && ok_T, H.evaluate(kdf_in)];
+    }
+
+    deterministic injective BitString<Nss> EncodeSharedSecret(SharedSecret ss) {
+        return ss;
+    }
+
+    deterministic injective BitString<Nct> EncodeCiphertext(Ciphertext ct) {
+        return KEM_PQ.EncodeCiphertext(ct[0]) || KEM_T.EncodeCiphertext(ct[1]);
+    }
+
+    deterministic injective BitString<Nek> EncodeEncapsKey(EncapsKey ek) {
+        return KEM_PQ.EncodeEncapsKey(ek[0]) || KEM_T.EncodeEncapsKey(ek[1]);
+    }
+}
